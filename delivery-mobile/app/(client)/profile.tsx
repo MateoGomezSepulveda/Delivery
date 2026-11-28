@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import {
   Bike,
   Camera,
@@ -28,8 +28,10 @@ import {
 } from 'react-native';
 import { extractErrorMessage } from '@/api/axios.client';
 import {
+  linkGoogleApi,
   refreshTokensApi,
   resendVerificationApi,
+  unlinkProviderApi,
 } from '@/api/endpoints/auth.api';
 import {
   createDeliveryProfileApi,
@@ -37,8 +39,10 @@ import {
 } from '@/api/endpoints/delivery.api';
 import { uploadImageToS3Api } from '@/api/endpoints/uploads.api';
 import { updateUserApi } from '@/api/endpoints/users.api';
-import { ServerStatusBadge } from '@/components/layout/ServerStatusBadge';
-import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import {
+  GoogleBrandIcon,
+  SocialAuthButtons,
+} from '@/components/auth/SocialAuthButtons';
 import { Badge, RoleBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -48,6 +52,10 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToastStore';
 import { FONTS, useAppTheme } from '@/theme/colors';
 import type { VehicleType } from '@/types/delivery.types';
+import {
+  isGoogleAuthCancelledError,
+  requestGoogleAuth,
+} from '@/utils/googleAuth';
 import { validatePhoneNumber } from '@/utils/phone';
 
 const VEHICLES: { value: VehicleType; label: string }[] = [
@@ -73,6 +81,7 @@ export default function ProfileScreen() {
   const [plate, setPlate] = useState('');
   const [applyingRider, setApplyingRider] = useState(false);
   const [checkingApproval, setCheckingApproval] = useState(false);
+  const [googleLinkBusy, setGoogleLinkBusy] = useState(false);
 
   useEffect(() => {
     setName(user?.name ?? '');
@@ -139,21 +148,9 @@ export default function ProfileScreen() {
             }
             onPress={() => router.push('/(auth)/register')}
           />
-        </View>
 
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Apariencia
-          </Text>
-          <ThemeToggle />
+          <SocialAuthButtons mode="login" />
         </View>
-
-        <ServerStatusBadge />
       </ScrollView>
     );
   }
@@ -242,6 +239,7 @@ export default function ProfileScreen() {
       updateUserState({
         name: updated.name,
         phone: updated.phone,
+        authProviders: updated.authProviders ?? user.authProviders,
       });
       setNewPassword('');
       toast.success('Datos actualizados correctamente');
@@ -318,6 +316,49 @@ export default function ProfileScreen() {
       });
     } finally {
       setCheckingApproval(false);
+    }
+  };
+
+  const providers = user.authProviders ?? ['local'];
+  const hasGoogleLinked = Boolean(
+    user.googleId || providers.includes('google'),
+  );
+  const canUnlinkGoogle = hasGoogleLinked && providers.length > 1;
+
+  const handleLinkGoogle = async () => {
+    setGoogleLinkBusy(true);
+    try {
+      const credentials = await requestGoogleAuth('link');
+      const res = await linkGoogleApi(credentials);
+      updateUserState(res.user);
+      toast.success('Cuenta de Google vinculada', {
+        description: 'Ahora también puedes iniciar sesión con Google.',
+      });
+    } catch (error) {
+      if (isGoogleAuthCancelledError(error)) {
+        toast.info('Vinculación cancelada');
+      } else {
+        toast.error('No se pudo vincular Google', {
+          description: extractErrorMessage(error),
+        });
+      }
+    } finally {
+      setGoogleLinkBusy(false);
+    }
+  };
+
+  const handleUnlinkGoogle = async () => {
+    setGoogleLinkBusy(true);
+    try {
+      const res = await unlinkProviderApi('google');
+      updateUserState(res.user);
+      toast.success('Cuenta de Google desvinculada');
+    } catch (error) {
+      toast.error('No se pudo desvincular Google', {
+        description: extractErrorMessage(error),
+      });
+    } finally {
+      setGoogleLinkBusy(false);
     }
   };
 
@@ -419,8 +460,37 @@ export default function ProfileScreen() {
           ) : null}
         </View>
 
-        {/* Programa de Socios Mensajeros */}
-        {user.role === 'DELIVERY' ? (
+        {/* Acceso Rápido Panel Admin o Programa de Socios Mensajeros */}
+        {user.role === 'ADMIN' ? (
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.primaryBorder,
+              },
+            ]}
+          >
+            <View style={styles.riderHead}>
+              <ShieldCheck size={20} color={colors.primary} strokeWidth={2.2} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Panel Administrativo Activo
+              </Text>
+            </View>
+            <Text style={[styles.riderSub, { color: colors.textSecondary }]}>
+              Confirma pedidos, gestiona productos, categorías, cupones y
+              solicitudes de repartidores desde tu celular.
+            </Text>
+            <Button
+              title="Entrar al Panel Admin"
+              variant="primary"
+              size="md"
+              fullWidth
+              leftIcon={<ShieldCheck size={17} color="#FFFFFF" strokeWidth={2.2} />}
+              onPress={() => router.push('/admin' as Href)}
+            />
+          </View>
+        ) : user.role === 'DELIVERY' ? (
           <View
             style={[
               styles.card,
@@ -607,7 +677,7 @@ export default function ProfileScreen() {
           />
         </View>
 
-        {/* Tema y Estado del Servidor */}
+        {/* Cuentas Vinculadas (Google OAuth) */}
         <View
           style={[
             styles.card,
@@ -615,12 +685,65 @@ export default function ProfileScreen() {
           ]}
         >
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Tema visual
+            Cuentas vinculadas
           </Text>
-          <ThemeToggle />
-        </View>
+          <View
+            style={[
+              styles.linkedRow,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View style={styles.linkedLeft}>
+              <View
+                style={[
+                  styles.linkedIconBox,
+                  {
+                    backgroundColor: colors.isDark ? colors.surface : '#FFFFFF',
+                    borderColor: colors.borderStrong,
+                  },
+                ]}
+              >
+                <GoogleBrandIcon size={20} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.linkedTitle, { color: colors.text }]}>
+                  Google
+                </Text>
+                <Text
+                  style={[styles.linkedSub, { color: colors.textSecondary }]}
+                >
+                  {hasGoogleLinked
+                    ? canUnlinkGoogle
+                      ? 'Conectada a tu cuenta'
+                      : 'Único método activo (define contraseña para desvincular)'
+                    : 'Inicia sesión rápido con un toque'}
+                </Text>
+              </View>
+            </View>
 
-        <ServerStatusBadge />
+            {hasGoogleLinked ? (
+              <Button
+                title="Desvincular"
+                size="sm"
+                variant="outline"
+                disabled={!canUnlinkGoogle}
+                loading={googleLinkBusy}
+                onPress={() => void handleUnlinkGoogle()}
+              />
+            ) : (
+              <Button
+                title="Vincular"
+                size="sm"
+                variant="primary"
+                loading={googleLinkBusy}
+                onPress={() => void handleLinkGoogle()}
+              />
+            )}
+          </View>
+        </View>
 
         <Button
           title="Cerrar Sesión"
@@ -761,5 +884,38 @@ const styles = StyleSheet.create({
   vehicleLabel: {
     fontFamily: FONTS.sansSemi,
     fontSize: 11.5,
+  },
+  linkedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+  },
+  linkedLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  linkedIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkedTitle: {
+    fontFamily: FONTS.sansBold,
+    fontSize: 14,
+  },
+  linkedSub: {
+    fontFamily: FONTS.sans,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 1,
   },
 });

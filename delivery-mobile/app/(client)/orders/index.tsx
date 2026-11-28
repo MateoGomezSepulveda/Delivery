@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ChevronLeft,
   ChevronRight,
@@ -7,7 +7,7 @@ import {
   LogIn,
   MapPin,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -56,6 +56,14 @@ export default function MyOrdersScreen() {
       }),
     enabled: isAuthenticated,
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) {
+        void refetch();
+      }
+    }, [isAuthenticated, refetch]),
+  );
 
   if (!isAuthenticated) {
     return (

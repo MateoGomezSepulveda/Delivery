@@ -5,7 +5,9 @@ import type {
   DeliveryOrder,
   DeliveryOrderHistoryItem,
   DeliveryProfile,
+  DeliveryProfileStatus,
   DeliveryStats,
+  ReviewDeliveryProfilePayload,
 } from '@/types/delivery.types';
 
 const asList = (data: unknown): DeliveryOrder[] =>
@@ -21,6 +23,26 @@ export async function createDeliveryProfileApi(
 ): Promise<DeliveryProfile> {
   const res = await apiClient.post<DeliveryProfile>(
     '/delivery/profile',
+    payload,
+  );
+  return res.data;
+}
+
+export async function getDeliveryProfilesAdminApi(
+  status?: DeliveryProfileStatus,
+): Promise<DeliveryProfile[]> {
+  const res = await apiClient.get<DeliveryProfile[]>('/delivery/profiles', {
+    params: status ? { status } : undefined,
+  });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function reviewDeliveryProfileAdminApi(
+  profileId: string,
+  payload: ReviewDeliveryProfilePayload,
+): Promise<DeliveryProfile> {
+  const res = await apiClient.patch<DeliveryProfile>(
+    `/delivery/profiles/${profileId}/status`,
     payload,
   );
   return res.data;

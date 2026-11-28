@@ -51,4 +51,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   experiments: {
     typedRoutes: true,
   },
+  extra: {
+    googleClientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '',
+    oauthBridgeUrl: process.env.EXPO_PUBLIC_OAUTH_BRIDGE_URL?.trim() ?? '',
+  },
 });

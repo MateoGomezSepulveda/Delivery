@@ -83,11 +83,12 @@ src/
 | `POST` | `/auth/logout` | Pública | Invalidar `refresh_token` activo |
 | `POST` | `/auth/forgot-password` | Pública | Enviar enlace seguro de recuperación de contraseña por correo SMTP real (expira en 15 min, sin `devToken`) |
 | `POST` | `/auth/reset-password` | Pública | Restablecer contraseña con el token recibido en el enlace del correo |
-| `POST` | `/auth/google` | Pública | Iniciar sesión, registrarse o vincular cuenta automáticamente con Google OAuth 2.0 |
+| `POST` | `/auth/google` | Pública | Iniciar sesión, registrarse o vincular cuenta automáticamente con Google OAuth 2.0 (soporte multi-audiencia Web / Android / iOS) |
 | `POST` | `/auth/facebook` | Pública | Iniciar sesión, registrarse o vincular cuenta automáticamente con Facebook OAuth 2.0 |
 | `POST` | `/auth/link/google` | JWT | Vincular cuenta de Google al perfil del usuario autenticado |
 | `POST` | `/auth/link/facebook` | JWT | Vincular cuenta de Facebook al perfil del usuario autenticado |
 | `DELETE` | `/auth/unlink/:provider` | JWT | Desvincular Google o Facebook (valida que quede al menos un método de acceso activo) |
+| `GET` | `/auth/oauth/bridge` | Pública | Puente HTML con CSP `nonce` y whitelist de deep links (`exp://`, `deliverypro://`, `localhost`) para retornar callbacks OAuth 2.0 hacia la app móvil |
 
 ### 👤 Usuarios (`/users`)
 | Método | Endpoint | Protección | Descripción |
@@ -120,7 +121,7 @@ src/
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/cart` | JWT | Obtener el carrito del usuario autenticado |
-| `POST` | `/cart/add` | JWT | Agregar producto al carrito (valida stock disponible) |
+| `POST` | `/cart/add` | JWT | Agregar producto al carrito (valida stock disponible y retorna `items.productId` poblado con imagen, nombre y precio) |
 | `PATCH` | `/cart/item` | JWT | Actualizar cantidad exacta de un producto en el carrito (`0` lo elimina; valida stock al incrementar) |
 | `DELETE` | `/cart/remove` | JWT | Eliminar producto específico del carrito |
 | `DELETE` | `/cart/clear` | JWT | Vaciar el carrito completo |

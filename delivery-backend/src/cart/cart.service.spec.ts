@@ -67,24 +67,40 @@ describe('CartService', () => {
       );
     });
 
-    it('should add a new item if product is not already in cart', async () => {
-      const product = { _id: 'prod1', price: 10, available: true };
-      const cartWithSave = {
+    it('should add a new item if product is not already in cart and populate productId', async () => {
+      const product = {
+        _id: 'prod1',
+        name: 'Queso ortiz',
+        image: 'https://cdn.example.com/queso.jpg',
+        price: 10,
+        available: true,
+      };
+      const cartWithSave: any = {
         userId: 'user1',
         items: [],
         total: 0,
         status: 'ACTIVE',
-        save: jest.fn().mockResolvedValue(true),
+        populate: jest.fn().mockImplementation(async function (this: any) {
+          this.items = this.items.map((item: any) =>
+            item.productId === 'prod1' ? { ...item, productId: product } : item,
+          );
+          return this;
+        }),
       };
+      cartWithSave.save = jest.fn().mockResolvedValue(cartWithSave);
 
       mockProductsService.findOne.mockResolvedValue(product);
       mockCartModel.findOne.mockReturnValue(mockFindOnePopulate(cartWithSave));
 
-      await service.addProduct('user1', 'prod1', 2);
+      const result = await service.addProduct('user1', 'prod1', 2);
 
       expect(cartWithSave.items).toHaveLength(1);
       expect(cartWithSave.total).toBe(20);
       expect(cartWithSave.save).toHaveBeenCalled();
+      expect(cartWithSave.populate).toHaveBeenCalledWith('items.productId');
+      expect((result.items[0].productId as any).image).toBe(
+        'https://cdn.example.com/queso.jpg',
+      );
     });
 
     it('should increment quantity if product is already in cart', async () => {

@@ -8,10 +8,8 @@ import {
   ChevronRight,
   Clock,
   Search,
-  ShieldCheck,
   Sparkles,
   Store,
-  Truck,
   Wine,
   X,
 } from 'lucide-react-native';
@@ -140,8 +138,19 @@ export default function CatalogScreen() {
       }),
   });
 
-  const products = productsRes?.data ?? [];
+  const products = useMemo(
+    () => productsRes?.data ?? [],
+    [productsRes?.data],
+  );
   const meta = productsRes?.meta ?? { total: 0, page: 1, lastPage: 1 };
+
+  const productRows = useMemo(() => {
+    const rows: Product[][] = [];
+    for (let i = 0; i < products.length; i += 2) {
+      rows.push(products.slice(i, i + 2));
+    }
+    return rows;
+  }, [products]);
 
   const { addMutation } = useCartMutations({
     onAddSuccess: (_cart, vars) => {
@@ -204,40 +213,40 @@ export default function CatalogScreen() {
         }
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Hero Banner Naranja idéntico al Frontend Web */}
+        {/* Hero Banner Compacto: deja los productos visibles desde el inicio */}
         <LinearGradient
           colors={['#EA580C', '#F97316', '#DC2626']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
-          <View style={styles.heroBadge}>
-            <Wine size={13} color="#FFFFFF" strokeWidth={2.2} />
-            <Text style={styles.heroBadgeText}>
-              Licorería, Cigarrillos, Quesos & Pasabocas a Domicilio
-            </Text>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroTitleRow}>
+              <Wine size={15} color="#FFFFFF" strokeWidth={2.3} />
+              <Text numberOfLines={1} style={styles.heroTitle}>
+                Licores, quesos y más
+              </Text>
+            </View>
+            <View style={styles.heroEtaPill}>
+              <Clock size={11} color="#FFFFFF" strokeWidth={2.3} />
+              <Text style={styles.heroEtaText}>~30 min</Text>
+            </View>
           </View>
 
-          <Text style={styles.heroTitle}>
-            Tus licores favoritos, cigarrillos y quesos selectos, directo a tu
-            puerta
+          <Text numberOfLines={1} style={styles.heroSubtitle}>
+            Domicilio rápido · Pago online o en efectivo
           </Text>
 
-          <Text style={styles.heroSubtitle}>
-            Pide cervezas frías, aguardiente, ron, whisky, cigarrillos y tablas
-            de quesos con seguimiento en vivo y pago seguro.
-          </Text>
-
-          {/* Barra de búsqueda integrada en el Hero */}
+          {/* Barra de búsqueda compacta integrada en el Hero */}
           <View style={styles.searchBox}>
-            <Search size={18} color="#64748B" strokeWidth={2.2} />
+            <Search size={16} color="#64748B" strokeWidth={2.2} />
             <TextInput
               value={searchInput}
               onChangeText={(txt) => {
                 setSearchInput(txt);
                 setPage(1);
               }}
-              placeholder="Buscar whisky, cerveza, cigarrillos, quesos..."
+              placeholder="Buscar whisky, cerveza, quesos..."
               placeholderTextColor="#94A3B8"
               returnKeyType="search"
               style={styles.searchInput}
@@ -252,29 +261,13 @@ export default function CatalogScreen() {
                 }}
                 style={styles.clearSearchBtn}
               >
-                <X size={16} color="#64748B" strokeWidth={2.2} />
+                <X size={15} color="#64748B" strokeWidth={2.2} />
               </Pressable>
             ) : null}
           </View>
-
-          {/* Píldoras de confianza */}
-          <View style={styles.trustRow}>
-            <View style={styles.trustPill}>
-              <Clock size={12} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.trustText}>Entrega ~30 min</Text>
-            </View>
-            <View style={styles.trustPill}>
-              <ShieldCheck size={12} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.trustText}>Pago Online o Efectivo</Text>
-            </View>
-            <View style={styles.trustPill}>
-              <Truck size={12} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.trustText}>Tracking GPS en Vivo</Text>
-            </View>
-          </View>
         </LinearGradient>
 
-        {/* Píldoras horizontales de Categorías */}
+        {/* Píldoras horizontales de Categorías y Filtros */}
         <View style={styles.sectionBlock}>
           <ScrollView
             horizontal
@@ -299,7 +292,7 @@ export default function CatalogScreen() {
               ]}
             >
               <Sparkles
-                size={13}
+                size={12}
                 color={
                   selectedCategoryId === '' ? '#FFFFFF' : colors.textSecondary
                 }
@@ -373,7 +366,7 @@ export default function CatalogScreen() {
               ]}
             >
               <CheckCircle2
-                size={13}
+                size={12}
                 color={onlyAvailable ? colors.success : colors.textMuted}
                 strokeWidth={2.2}
               />
@@ -413,7 +406,7 @@ export default function CatalogScreen() {
                   ]}
                 >
                   <ArrowUpDown
-                    size={12}
+                    size={11}
                     color={active ? colors.primaryText : colors.textMuted}
                     strokeWidth={2.1}
                   />
@@ -438,31 +431,54 @@ export default function CatalogScreen() {
         {/* Encabezado de resultados */}
         <View style={styles.resultsHeader}>
           <Text style={[styles.resultsTitle, { color: colors.text }]}>
-            Catálogo Disponible
+            Catálogo
           </Text>
           <Text style={[styles.resultsCount, { color: colors.textMuted }]}>
             {meta.total} {meta.total === 1 ? 'producto' : 'productos'}
           </Text>
         </View>
 
-        {/* Listado / Estados */}
+        {/* Grid de Productos 2 columnas / Estados */}
         {isLoading ? (
-          <View style={styles.cardsStack}>
-            {[1, 2, 3].map((k) => (
-              <View
-                key={k}
-                style={[
-                  styles.skeletonCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Skeleton height={180} borderRadius={16} />
-                <Skeleton width="65%" height={20} style={{ marginTop: 12 }} />
-                <Skeleton width="90%" height={15} style={{ marginTop: 8 }} />
-                <Skeleton width="40%" height={26} style={{ marginTop: 12 }} />
+          <View style={styles.gridContainer}>
+            {[0, 1].map((rowIdx) => (
+              <View key={rowIdx} style={styles.gridRow}>
+                {[0, 1].map((colIdx) => (
+                  <View
+                    key={colIdx}
+                    style={[
+                      styles.gridCol,
+                      styles.skeletonCard,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <Skeleton height={135} borderRadius={12} />
+                    <Skeleton
+                      width="45%"
+                      height={11}
+                      style={{ marginTop: 10 }}
+                    />
+                    <Skeleton
+                      width="85%"
+                      height={16}
+                      style={{ marginTop: 6 }}
+                    />
+                    <Skeleton
+                      width="55%"
+                      height={18}
+                      style={{ marginTop: 10 }}
+                    />
+                    <Skeleton
+                      width="100%"
+                      height={34}
+                      borderRadius={10}
+                      style={{ marginTop: 8 }}
+                    />
+                  </View>
+                ))}
               </View>
             ))}
           </View>
@@ -483,18 +499,27 @@ export default function CatalogScreen() {
             onAction={resetFilters}
           />
         ) : (
-          <View style={styles.cardsStack}>
-            {products.map((prod) => (
-              <ProductCard
-                key={prod._id}
-                product={prod}
-                categoryName={resolveProductCategory(prod)}
-                isAdding={
-                  addMutation.isPending && addingProductId === prod._id
-                }
-                onAddToCart={(p) => handleAddToCart(p, 1)}
-                onViewDetail={(p) => setSelectedProduct(p)}
-              />
+          <View style={styles.gridContainer}>
+            {productRows.map((row, rowIndex) => (
+              <View
+                key={row.map((item) => item._id).join('-') || String(rowIndex)}
+                style={styles.gridRow}
+              >
+                {row.map((prod) => (
+                  <View key={prod._id} style={styles.gridCol}>
+                    <ProductCard
+                      product={prod}
+                      categoryName={resolveProductCategory(prod)}
+                      isAdding={
+                        addMutation.isPending && addingProductId === prod._id
+                      }
+                      onAddToCart={(p) => handleAddToCart(p, 1)}
+                      onViewDetail={(p) => setSelectedProduct(p)}
+                    />
+                  </View>
+                ))}
+                {row.length === 1 ? <View style={styles.gridCol} /> : null}
+              </View>
             ))}
           </View>
         )}
@@ -558,120 +583,113 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 14,
-    paddingTop: 4,
-    paddingBottom: 28,
-    gap: 14,
+    paddingTop: 2,
+    paddingBottom: 24,
+    gap: 10,
   },
   hero: {
-    borderRadius: 24,
-    padding: 18,
-    gap: 11,
+    borderRadius: 18,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 6,
   },
-  heroBadge: {
-    alignSelf: 'flex-start',
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  heroTitleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-  },
-  heroBadgeText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.sansBold,
-    fontSize: 11,
   },
   heroTitle: {
+    flex: 1,
     color: '#FFFFFF',
     fontFamily: FONTS.heading,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 16.5,
+    lineHeight: 21,
+  },
+  heroEtaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.22)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  heroEtaText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.sansBold,
+    fontSize: 10.5,
   },
   heroSubtitle: {
-    color: 'rgba(255,255,255,0.92)',
-    fontFamily: FONTS.sans,
-    fontSize: 13,
-    lineHeight: 19,
+    color: 'rgba(255,255,255,0.9)',
+    fontFamily: FONTS.sansMedium,
+    fontSize: 12,
+    lineHeight: 16,
   },
   searchBox: {
     marginTop: 2,
-    minHeight: 48,
+    minHeight: 40,
     backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    paddingHorizontal: 13,
+    borderRadius: 12,
+    paddingHorizontal: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 7,
     fontFamily: FONTS.sansMedium,
-    fontSize: 14,
+    fontSize: 13.5,
     color: '#0F172A',
   },
   clearSearchBtn: {
     padding: 4,
   },
-  trustRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 2,
-  },
-  trustPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(15, 23, 42, 0.22)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  trustText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.sansSemi,
-    fontSize: 11,
-  },
   sectionBlock: {
-    gap: 9,
+    gap: 7,
   },
   categoriesScroll: {
-    gap: 8,
+    gap: 7,
     paddingRight: 8,
   },
   catChip: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  catChipText: {
-    fontFamily: FONTS.sansSemi,
-    fontSize: 13,
-  },
-  filtersRow: {
-    gap: 8,
-    paddingRight: 8,
-  },
-  filterChip: {
-    minHeight: 34,
+    minHeight: 33,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     borderWidth: 1,
-    borderRadius: 11,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  catChipText: {
+    fontFamily: FONTS.sansSemi,
+    fontSize: 12.5,
+  },
+  filtersRow: {
+    gap: 7,
+    paddingRight: 8,
+  },
+  filterChip: {
+    minHeight: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   filterChipText: {
     fontFamily: FONTS.sansSemi,
-    fontSize: 12,
+    fontSize: 11.5,
   },
   resultsHeader: {
     flexDirection: 'row',
@@ -680,22 +698,31 @@ const styles = StyleSheet.create({
   },
   resultsTitle: {
     fontFamily: FONTS.heading,
-    fontSize: 18,
+    fontSize: 16,
   },
   resultsCount: {
     fontFamily: FONTS.sansSemi,
-    fontSize: 12.5,
+    fontSize: 12,
   },
-  cardsStack: {
-    gap: 14,
+  gridContainer: {
+    gap: 10,
+  },
+  gridRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 10,
+  },
+  gridCol: {
+    flex: 1,
+    minWidth: 0,
   },
   skeletonCard: {
-    borderRadius: 22,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
+    padding: 10,
   },
   paginationRow: {
-    marginTop: 8,
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

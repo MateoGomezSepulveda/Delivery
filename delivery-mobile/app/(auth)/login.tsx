@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -27,6 +27,7 @@ import {
 } from '@/api/axios.client';
 import { loginApi, resendVerificationApi } from '@/api/endpoints/auth.api';
 import { getUserByIdApi } from '@/api/endpoints/users.api';
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { setStoredTokens } from '@/storage/tokenStorage';
@@ -128,7 +129,9 @@ export default function LoginScreen() {
         description: `Sesión iniciada con rol ${userProfile.role}`,
       });
 
-      if (userProfile.role === 'DELIVERY') {
+      if (userProfile.role === 'ADMIN') {
+        router.replace('/admin' as Href);
+      } else if (userProfile.role === 'DELIVERY') {
         router.replace('/(delivery)');
       } else {
         router.replace('/(client)');
@@ -330,6 +333,8 @@ export default function LoginScreen() {
               onPress={() => void handleSubmit()}
               leftIcon={<LogIn size={18} color="#FFFFFF" />}
             />
+
+            <SocialAuthButtons disabled={isSubmitting} mode="login" />
 
             <View style={styles.footerRow}>
               <Text style={[styles.footerText, { color: colors.textSecondary }]}>

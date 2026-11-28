@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -150,12 +151,24 @@ export function ProductDetailModal({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            <Image
-              source={{ uri: imageUri }}
-              onError={() => setImgError(true)}
-              resizeMode="cover"
-              style={styles.heroImage}
-            />
+            <View style={styles.heroImageWrap}>
+              <Image
+                source={{ uri: imageUri }}
+                onError={() => setImgError(true)}
+                resizeMode="cover"
+                style={[
+                  styles.heroImage,
+                  stockState.isOutOfStock && styles.heroImageOutOfStock,
+                  stockState.isOutOfStock &&
+                    (Platform.OS === 'web'
+                      ? ({ filter: 'grayscale(100%)' } as object)
+                      : { filter: [{ grayscale: 1 }] }),
+                ]}
+              />
+              {stockState.isOutOfStock ? (
+                <View pointerEvents="none" style={styles.heroOutOfStockScrim} />
+              ) : null}
+            </View>
 
             <View style={styles.contentPad}>
               <View style={styles.badgesRow}>
@@ -178,7 +191,16 @@ export function ProductDetailModal({
               </Text>
 
               <View style={styles.priceRatingRow}>
-                <Text style={[styles.price, { color: colors.primary }]}>
+                <Text
+                  style={[
+                    styles.price,
+                    {
+                      color: stockState.isOutOfStock
+                        ? colors.textMuted
+                        : colors.primary,
+                    },
+                  ]}
+                >
                   {formatCurrency(product.price)}
                 </Text>
 
@@ -471,9 +493,25 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 20,
   },
-  heroImage: {
+  heroImageWrap: {
     width: '100%',
     height: 230,
+    position: 'relative',
+  },
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  heroImageOutOfStock: {
+    opacity: 0.65,
+  },
+  heroOutOfStockScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(100, 116, 139, 0.36)',
   },
   contentPad: {
     padding: 18,

@@ -446,6 +446,20 @@ export class AuthService {
     return this.issueTokensForUser(user);
   }
 
+  private getAllowedGoogleClientIds(): string[] {
+    const rawValues = [
+      this.configService.get<string>('GOOGLE_CLIENT_ID'),
+      this.configService.get<string>('GOOGLE_ANDROID_CLIENT_ID'),
+      this.configService.get<string>('GOOGLE_IOS_CLIENT_ID'),
+    ];
+
+    return rawValues
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .flatMap((v) => v.split(','))
+      .map((v) => v.trim())
+      .filter(Boolean);
+  }
+
   private async verifyGoogleCredentials(dto: GoogleAuthDto): Promise<{
     providerId: string;
     email?: string;
@@ -461,9 +475,7 @@ export class AuthService {
       );
     }
 
-    const googleClientId = this.configService
-      .get<string>('GOOGLE_CLIENT_ID')
-      ?.trim();
+    const allowedGoogleClientIds = this.getAllowedGoogleClientIds();
 
     if (idToken) {
       const response = await fetch(
@@ -489,7 +501,10 @@ export class AuthService {
           'No se pudo verificar tu identidad con Google.',
         );
       }
-      if (googleClientId && data.aud !== googleClientId) {
+      if (
+        allowedGoogleClientIds.length > 0 &&
+        (!data.aud || !allowedGoogleClientIds.includes(data.aud))
+      ) {
         throw new UnauthorizedException(
           'El token de Google no corresponde a esta aplicación.',
         );
@@ -513,8 +528,8 @@ export class AuthService {
       };
     }
 
-    // Validación con OAuth2 Access Token de Google Identity Services
-    if (googleClientId) {
+    // Validación con OAuth2 Access Token de Google Identity Services / Mobile OAuth
+    if (allowedGoogleClientIds.length > 0) {
       const tokenInfoRes = await fetch(
         `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(accessToken!)}`,
       );
@@ -524,7 +539,7 @@ export class AuthService {
         );
       }
       const tokenInfo = (await tokenInfoRes.json()) as { aud?: string };
-      if (tokenInfo.aud && tokenInfo.aud !== googleClientId) {
+      if (tokenInfo.aud && !allowedGoogleClientIds.includes(tokenInfo.aud)) {
         throw new UnauthorizedException(
           'El token de Google no corresponde a esta aplicación.',
         );

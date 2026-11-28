@@ -146,7 +146,7 @@ export default function CartScreen() {
 
         {/* Dirección activa */}
         <Pressable
-          onPress={() => router.push('/(client)/addresses')}
+          onPress={() => router.push('/addresses')}
           style={[
             styles.addressBanner,
             {
@@ -365,7 +365,7 @@ export default function CartScreen() {
             rightIcon={
               <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.3} />
             }
-            onPress={() => router.push('/(client)/checkout')}
+            onPress={() => router.push('/checkout')}
           />
         </View>
       </ScrollView>

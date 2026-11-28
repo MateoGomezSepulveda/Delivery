@@ -1,6 +1,10 @@
 import { apiClient } from '@/api/axios.client';
 import type { PaginatedResponse } from '@/types/api.types';
-import type { Product, ProductQueryParams } from '@/types/catalog.types';
+import type {
+  CreateProductPayload,
+  Product,
+  ProductQueryParams,
+} from '@/types/catalog.types';
 
 export async function getProductsApi(
   params?: ProductQueryParams,
@@ -38,4 +42,23 @@ export async function getProductsApi(
 export async function getProductByIdApi(id: string): Promise<Product> {
   const response = await apiClient.get<Product>(`/products/${id}`);
   return response.data;
+}
+
+export async function createProductApi(
+  payload: CreateProductPayload,
+): Promise<Product> {
+  const response = await apiClient.post<Product>('/products', payload);
+  return response.data;
+}
+
+export async function updateProductApi(
+  id: string,
+  payload: Partial<CreateProductPayload>,
+): Promise<Product> {
+  const response = await apiClient.patch<Product>(`/products/${id}`, payload);
+  return response.data;
+}
+
+export async function deleteProductApi(id: string): Promise<void> {
+  await apiClient.delete(`/products/${id}`);
 }

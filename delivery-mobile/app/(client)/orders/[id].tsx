@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowLeft,
@@ -12,10 +12,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  BackHandler,
   Linking,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -148,6 +150,15 @@ export default function OrderDetailScreen() {
     try {
       const res = await payOrderApi(order._id);
       if (res.paymentUrl) {
+        if (Platform.OS === 'web') {
+          const g = globalThis as unknown as {
+            window?: { location?: { href: string } };
+          };
+          if (g.window?.location) {
+            g.window.location.href = res.paymentUrl;
+            return;
+          }
+        }
         await WebBrowser.openBrowserAsync(res.paymentUrl);
         await refetch();
       }
@@ -159,6 +170,24 @@ export default function OrderDetailScreen() {
       setPayingMp(false);
     }
   };
+
+  const handleBackToOrders = useCallback(() => {
+    router.replace('/(client)/orders');
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return undefined;
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        () => {
+          handleBackToOrders();
+          return true;
+        },
+      );
+      return () => subscription.remove();
+    }, [handleBackToOrders]),
+  );
 
   if (isLoading || !order) {
     return (
@@ -193,7 +222,9 @@ export default function OrderDetailScreen() {
         {/* Cabecera */}
         <View style={styles.topBar}>
           <Pressable
-            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Volver a Mis Pedidos"
+            onPress={handleBackToOrders}
             style={[
               styles.backBtn,
               {

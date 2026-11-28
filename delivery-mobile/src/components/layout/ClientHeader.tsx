@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import {
   Bike,
   LogIn,
   MapPin,
+  ShieldCheck,
   ShoppingBag,
   Wine,
 } from 'lucide-react-native';
@@ -43,13 +44,13 @@ export function ClientHeader() {
           },
         ]}
       >
-        {/* Logo DeliveryPro idéntico al Frontend Web */}
+        {/* Logo DeliveryPro */}
         <Pressable
           onPress={() => router.navigate('/(client)')}
           style={styles.brandRow}
         >
           <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-            <Wine size={19} color="#FFFFFF" strokeWidth={2.2} />
+            <Wine size={17} color="#FFFFFF" strokeWidth={2.2} />
           </View>
           <Text style={[styles.brandText, { color: colors.text }]}>
             Delivery<Text style={{ color: colors.primary }}>Pro</Text>
@@ -67,6 +68,24 @@ export function ClientHeader() {
                 },
               ]}
             />
+          ) : null}
+
+          {isAuthenticated && user?.role === 'ADMIN' ? (
+            <Pressable
+              onPress={() => router.push('/admin' as Href)}
+              style={[
+                styles.riderBtn,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                },
+              ]}
+            >
+              <ShieldCheck size={14} color={colors.primary} strokeWidth={2.2} />
+              <Text style={[styles.riderText, { color: colors.primaryText }]}>
+                Admin
+              </Text>
+            </Pressable>
           ) : null}
 
           {isAuthenticated && user?.role === 'DELIVERY' ? (
@@ -121,7 +140,7 @@ export function ClientHeader() {
       <Pressable
         onPress={() =>
           isAuthenticated
-            ? router.push('/(client)/addresses')
+            ? router.push('/addresses')
             : router.push('/(auth)/login')
         }
         style={[
@@ -132,7 +151,7 @@ export function ClientHeader() {
           },
         ]}
       >
-        <MapPin size={14} color={colors.primary} strokeWidth={2.2} />
+        <MapPin size={13} color={colors.primary} strokeWidth={2.2} />
         <Text
           numberOfLines={1}
           style={[styles.addressText, { color: colors.textSecondary }]}
@@ -150,87 +169,87 @@ export function ClientHeader() {
 const styles = StyleSheet.create({
   outerWrap: {
     paddingHorizontal: 14,
-    paddingTop: 6,
-    paddingBottom: 6,
-    gap: 7,
+    paddingTop: 4,
+    paddingBottom: 4,
+    gap: 5,
   },
   navbar: {
-    height: 56,
-    borderRadius: 18,
+    height: 50,
+    borderRadius: 15,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     shadowColor: '#0F172A',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   logoBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   brandText: {
     fontFamily: FONTS.heading,
-    fontSize: 17.5,
+    fontSize: 16.5,
   },
   rightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   socketDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 99,
   },
   riderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    height: 34,
-    paddingHorizontal: 10,
-    borderRadius: 11,
+    height: 32,
+    paddingHorizontal: 9,
+    borderRadius: 10,
     borderWidth: 1,
   },
   riderText: {
     fontFamily: FONTS.sansBold,
-    fontSize: 12,
+    fontSize: 11.5,
   },
   loginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 32,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  loginText: {
+    fontFamily: FONTS.sansSemi,
+    fontSize: 11.5,
+  },
+  cartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     height: 34,
     paddingHorizontal: 10,
     borderRadius: 11,
-    borderWidth: 1,
-  },
-  loginText: {
-    fontFamily: FONTS.sansSemi,
-    fontSize: 12,
-  },
-  cartBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 11,
-    borderRadius: 12,
   },
   cartBadge: {
-    minWidth: 20,
-    height: 20,
+    minWidth: 19,
+    height: 19,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.25)',
     alignItems: 'center',
@@ -245,19 +264,19 @@ const styles = StyleSheet.create({
   addressPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    borderRadius: 13,
+    gap: 6,
+    borderRadius: 11,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   addressText: {
     flex: 1,
     fontFamily: FONTS.sansMedium,
-    fontSize: 12.5,
+    fontSize: 12,
   },
   changeText: {
     fontFamily: FONTS.sansBold,
-    fontSize: 12,
+    fontSize: 11.5,
   },
 });

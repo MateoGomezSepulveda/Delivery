@@ -1,14 +1,21 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlertTriangle,
   CheckCircle2,
-  Eye,
   Plus,
   Tag,
   XCircle,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button } from '@/components/ui/Button';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { FONTS, useAppTheme } from '@/theme/colors';
 import type { Category, Product } from '@/types/catalog.types';
 import { formatCurrency } from '@/utils/formatters';
@@ -51,155 +58,218 @@ export function ProductCard({
   const imageUri =
     !imgError && product.image?.trim() ? product.image.trim() : FALLBACK_IMAGE;
 
+  const isOut = stockState.isOutOfStock;
+
   return (
-    <Pressable
-      onPress={() => onViewDetail(product)}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.card,
         {
-          backgroundColor: colors.surface,
+          backgroundColor: isOut ? colors.surfaceMuted : colors.surface,
           borderColor: colors.border,
-          opacity: pressed ? 0.96 : 1,
+          opacity: isOut ? 0.84 : 1,
         },
       ]}
     >
-      {/* Imagen 4:3 con Píldoras Superpuestas */}
-      <View style={[styles.imageWrap, { backgroundColor: colors.surfaceMuted }]}>
-        <Image
-          source={{ uri: imageUri }}
-          onError={() => setImgError(true)}
-          resizeMode="cover"
-          style={[
-            styles.image,
-            stockState.isOutOfStock && styles.imageOutOfStock,
-          ]}
-        />
-
-        {/* Categoría */}
-        <View style={styles.topOverlayRow}>
-          <View style={styles.categoryPill}>
-            <Tag size={11} color="#EA580C" strokeWidth={2.2} />
-            <Text numberOfLines={1} style={styles.categoryPillText}>
-              {catLabel}
-            </Text>
-          </View>
-
-          {/* Estado de Stock */}
-          {stockState.isOutOfStock ? (
-            <View style={[styles.stockPill, { backgroundColor: '#DC2626' }]}>
-              <XCircle size={11} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.stockPillText}>Agotado</Text>
-            </View>
-          ) : stockState.isLowStock ? (
-            <View style={[styles.stockPill, { backgroundColor: '#D97706' }]}>
-              <AlertTriangle size={11} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.stockPillText}>
-                Quedan {stockState.stock} uds
-              </Text>
-            </View>
-          ) : (
-            <View style={[styles.stockPill, { backgroundColor: '#059669' }]}>
-              <CheckCircle2 size={11} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.stockPillText}>Disponible</Text>
-            </View>
-          )}
-        </View>
-      </View>
-
-      {/* Contenido */}
-      <View style={styles.body}>
-        <Text
-          numberOfLines={1}
-          style={[styles.productTitle, { color: colors.text }]}
+      {/* Área superior clicable para ver el detalle (evita anidar <button> dentro de <button> en Web) */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Ver detalle de ${product.name}`}
+        onPress={() => onViewDetail(product)}
+        style={({ pressed }) => [
+          styles.previewPressable,
+          { opacity: pressed ? 0.92 : 1 },
+        ]}
+      >
+        {/* Imagen cuadrada compacta con Categoría arriba y Disponibilidad abajo */}
+        <View
+          style={[styles.imageWrap, { backgroundColor: colors.surfaceMuted }]}
         >
-          {product.name}
-        </Text>
-
-        <Text
-          numberOfLines={2}
-          style={[styles.productDesc, { color: colors.textSecondary }]}
-        >
-          {product.description || 'Producto selecto con entrega inmediata.'}
-        </Text>
-
-        {stockState.lowStockLabel ? (
-          <View
+          <Image
+            source={{ uri: imageUri }}
+            onError={() => setImgError(true)}
+            resizeMode="cover"
             style={[
-              styles.lowStockBanner,
-              {
-                backgroundColor: colors.warningSoft,
-                borderColor: colors.warningBorder,
-              },
+              styles.image,
+              isOut && styles.imageOutOfStock,
+              isOut &&
+                (Platform.OS === 'web'
+                  ? ({ filter: 'grayscale(100%)' } as object)
+                  : { filter: [{ grayscale: 1 }] }),
             ]}
-          >
-            <AlertTriangle size={13} color={colors.warning} strokeWidth={2.2} />
-            <Text style={[styles.lowStockText, { color: colors.warning }]}>
-              {stockState.lowStockLabel}
-            </Text>
-          </View>
-        ) : null}
+          />
 
-        {/* Pie: Precio + Detalle + Agregar */}
-        <View style={[styles.footerRow, { borderTopColor: colors.border }]}>
-          <View style={styles.priceCol}>
-            <Text style={[styles.priceLabel, { color: colors.textMuted }]}>
-              Precio
-            </Text>
-            <Text style={[styles.priceValue, { color: colors.text }]}>
-              {formatCurrency(product.price)}
-            </Text>
-          </View>
+          {isOut ? (
+            <View pointerEvents="none" style={styles.outOfStockScrim} />
+          ) : null}
 
-          <View style={styles.actionsRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Ver detalle de ${product.name}`}
-              onPress={() => onViewDetail(product)}
+          {/* Viñeta sutil inferior para que el badge translúcido contraste sin tapar el producto */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(15, 23, 42, 0)', 'rgba(15, 23, 42, 0.26)']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.bottomGradient}
+          />
+
+          {/* Arriba-izquierda: Píldora de Categoría translúcida */}
+          <View style={styles.topOverlayRow}>
+            <View
               style={[
-                styles.eyeBtn,
-                {
-                  backgroundColor: colors.surfaceMuted,
-                  borderColor: colors.borderStrong,
-                },
+                styles.categoryPill,
+                Platform.OS === 'web' &&
+                  ({ backdropFilter: 'blur(6px)' } as object),
+                isOut && { backgroundColor: 'rgba(226, 232, 240, 0.76)' },
               ]}
             >
-              <Eye size={17} color={colors.textSecondary} strokeWidth={2} />
-            </Pressable>
+              <Tag
+                size={10}
+                color={isOut ? '#475569' : '#EA580C'}
+                strokeWidth={2.3}
+              />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.categoryPillText,
+                  isOut && { color: '#334155' },
+                ]}
+              >
+                {catLabel}
+              </Text>
+            </View>
+          </View>
 
-            <Button
-              title={stockState.isOutOfStock ? 'Agotado' : 'Agregar'}
-              size="sm"
-              variant={stockState.isOutOfStock ? 'outline' : 'primary'}
-              disabled={stockState.isOutOfStock}
-              loading={isAdding}
-              leftIcon={
-                !stockState.isOutOfStock ? (
-                  <Plus size={15} color="#FFFFFF" strokeWidth={2.4} />
-                ) : undefined
-              }
-              onPress={() => onAddToCart(product)}
-            />
+          {/* Abajo-derecha (diagonal opuesta): Píldora de Disponibilidad translúcida */}
+          <View style={styles.bottomOverlayRow}>
+            {isOut ? (
+              <View
+                style={[
+                  styles.stockPill,
+                  Platform.OS === 'web' &&
+                    ({ backdropFilter: 'blur(6px)' } as object),
+                  { backgroundColor: 'rgba(71, 85, 105, 0.76)' },
+                ]}
+              >
+                <XCircle size={10} color="#FFFFFF" strokeWidth={2.3} />
+                <Text style={styles.stockPillText}>Agotado</Text>
+              </View>
+            ) : stockState.isLowStock ? (
+              <View
+                style={[
+                  styles.stockPill,
+                  Platform.OS === 'web' &&
+                    ({ backdropFilter: 'blur(6px)' } as object),
+                  { backgroundColor: 'rgba(217, 119, 6, 0.76)' },
+                ]}
+              >
+                <AlertTriangle size={10} color="#FFFFFF" strokeWidth={2.3} />
+                <Text style={styles.stockPillText}>
+                  Quedan {stockState.stock} uds
+                </Text>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.stockPill,
+                  Platform.OS === 'web' &&
+                    ({ backdropFilter: 'blur(6px)' } as object),
+                  { backgroundColor: 'rgba(5, 150, 105, 0.72)' },
+                ]}
+              >
+                <CheckCircle2 size={10} color="#FFFFFF" strokeWidth={2.3} />
+                <Text style={styles.stockPillText}>Disponible</Text>
+              </View>
+            )}
           </View>
         </View>
+
+        {/* Información del producto */}
+        <View style={styles.bodyTop}>
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.productTitle,
+              { color: isOut ? colors.textMuted : colors.text },
+            ]}
+          >
+            {product.name}
+          </Text>
+
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.priceValue,
+              { color: isOut ? colors.textMuted : colors.text },
+            ]}
+          >
+            {formatCurrency(product.price)}
+          </Text>
+        </View>
+      </Pressable>
+
+      {/* Botón CTA independiente (hermano del Pressable superior) */}
+      <View style={styles.ctaWrap}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            isOut
+              ? `${product.name} agotado`
+              : `Agregar ${product.name} al carrito`
+          }
+          disabled={isOut || isAdding}
+          onPress={() => onAddToCart(product)}
+          style={({ pressed }) => [
+            styles.addBtn,
+            isOut
+              ? {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderStrong,
+                  borderWidth: 1,
+                }
+              : {
+                  backgroundColor: colors.primary,
+                  opacity: pressed || isAdding ? 0.86 : 1,
+                },
+          ]}
+        >
+          {isAdding ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : isOut ? (
+            <Text style={[styles.addBtnText, { color: colors.textMuted }]}>
+              Agotado
+            </Text>
+          ) : (
+            <>
+              <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+              <Text style={[styles.addBtnText, { color: '#FFFFFF' }]}>
+                Agregar
+              </Text>
+            </>
+          )}
+        </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 22,
+    flex: 1,
+    borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
     shadowColor: '#0F172A',
     shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+  },
+  previewPressable: {
+    flex: 1,
   },
   imageWrap: {
     width: '100%',
-    aspectRatio: 16 / 10,
+    aspectRatio: 1.08,
     position: 'relative',
   },
   image: {
@@ -207,104 +277,109 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   imageOutOfStock: {
-    opacity: 0.55,
+    opacity: 0.65,
+  },
+  outOfStockScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(100, 116, 139, 0.36)',
+  },
+  bottomGradient: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 40,
   },
   topOverlayRow: {
     position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 10,
+    top: 7,
+    left: 7,
+    right: 7,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
   },
   categoryPill: {
-    maxWidth: '58%',
+    maxWidth: '92%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
     borderRadius: 999,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
   },
   categoryPillText: {
     fontFamily: FONTS.sansBold,
-    fontSize: 11,
+    fontSize: 10,
     color: '#0F172A',
+  },
+  bottomOverlayRow: {
+    position: 'absolute',
+    bottom: 7,
+    left: 7,
+    right: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
   },
   stockPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    gap: 3.5,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
     borderRadius: 999,
   },
   stockPillText: {
     fontFamily: FONTS.sansBold,
-    fontSize: 11,
+    fontSize: 9.5,
     color: '#FFFFFF',
   },
-  body: {
-    padding: 14,
+  bodyTop: {
+    flex: 1,
+    paddingHorizontal: 10,
+    paddingTop: 9,
+    paddingBottom: 7,
+    justifyContent: 'space-between',
     gap: 6,
   },
   productTitle: {
     fontFamily: FONTS.heading,
-    fontSize: 16.5,
-  },
-  productDesc: {
-    fontFamily: FONTS.sans,
-    fontSize: 13,
-    lineHeight: 18.5,
-  },
-  lowStockBanner: {
-    marginTop: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 11,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  lowStockText: {
-    fontFamily: FONTS.sansSemi,
-    fontSize: 11.5,
-  },
-  footerRow: {
-    marginTop: 8,
-    paddingTop: 11,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  priceCol: {
-    flex: 1,
-  },
-  priceLabel: {
-    fontFamily: FONTS.sansMedium,
-    fontSize: 11,
+    fontSize: 13.5,
+    lineHeight: 17.5,
   },
   priceValue: {
     fontFamily: FONTS.heading,
-    fontSize: 18,
+    fontSize: 15.5,
   },
-  actionsRow: {
+  ctaWrap: {
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+  },
+  addBtn: {
+    minHeight: 35,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  eyeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+  },
+  addBtnText: {
+    fontFamily: FONTS.sansBold,
+    fontSize: 12.5,
   },
 });

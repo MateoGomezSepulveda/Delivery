@@ -2,6 +2,10 @@ import { Stack } from 'expo-router';
 import React from 'react';
 import { useAppTheme } from '@/theme/colors';
 
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function OrdersStackLayout() {
   const colors = useAppTheme();
 

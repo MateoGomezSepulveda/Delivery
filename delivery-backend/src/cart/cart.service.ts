@@ -77,7 +77,11 @@ export class CartService {
       0,
     );
 
-    return cart.save();
+    const savedCart = await cart.save();
+    if (typeof savedCart?.populate === 'function') {
+      await savedCart.populate('items.productId');
+    }
+    return savedCart;
   }
 
   async updateItemQuantity(

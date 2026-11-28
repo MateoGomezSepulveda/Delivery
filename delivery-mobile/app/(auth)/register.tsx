@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { extractErrorMessage } from '@/api/axios.client';
 import { loginApi, registerApi } from '@/api/endpoints/auth.api';
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { setStoredTokens } from '@/storage/tokenStorage';
@@ -363,6 +364,8 @@ export default function RegisterScreen() {
               onPress={() => void handleSubmit()}
               leftIcon={<UserPlus size={18} color="#FFFFFF" />}
             />
+
+            <SocialAuthButtons disabled={isSubmitting} mode="register" />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

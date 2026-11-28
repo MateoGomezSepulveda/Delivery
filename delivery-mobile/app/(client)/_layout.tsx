@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import {
   ClipboardList,
   ShoppingBag,
@@ -23,6 +23,7 @@ import {
 import { FONTS, useAppTheme } from '@/theme/colors';
 
 export default function ClientTabsLayout() {
+  const router = useRouter();
   const colors = useAppTheme();
   const insets = useSafeAreaInsets();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -107,6 +108,12 @@ export default function ClientTabsLayout() {
                 />
               ),
             }}
+            listeners={{
+              tabPress: (e) => {
+                e.preventDefault();
+                router.replace('/(client)/orders');
+              },
+            }}
           />
 
           <Tabs.Screen
@@ -133,20 +140,6 @@ export default function ClientTabsLayout() {
               tabBarIcon: ({ color, size }) => (
                 <User size={size - 2} color={color} strokeWidth={2.1} />
               ),
-            }}
-          />
-
-          <Tabs.Screen
-            name="addresses"
-            options={{
-              href: null,
-            }}
-          />
-
-          <Tabs.Screen
-            name="checkout"
-            options={{
-              href: null,
             }}
           />
         </Tabs>

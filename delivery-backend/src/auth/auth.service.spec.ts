@@ -873,5 +873,70 @@ describe('AuthService', () => {
       );
       expect(result.message).toContain('desvinculada');
     });
+
+    it('debe aceptar idToken de Google emitido para GOOGLE_ANDROID_CLIENT_ID (multi-audience móvil)', async () => {
+      mockConfigService.get.mockImplementation((key: string) => {
+        if (key === 'GOOGLE_CLIENT_ID') return 'web-client-id.apps.googleusercontent.com';
+        if (key === 'GOOGLE_ANDROID_CLIENT_ID')
+          return 'android-client-id.apps.googleusercontent.com';
+        return undefined;
+      });
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          sub: 'google-mobile-sub-99',
+          aud: 'android-client-id.apps.googleusercontent.com',
+          email: 'mobile@gmail.com',
+          email_verified: 'true',
+          name: 'Mateo Mobile',
+          picture: 'https://lh3.googleusercontent.com/avatar.jpg',
+        }),
+      } as Response);
+
+      mockUsersService.findByGoogleId.mockResolvedValue(null);
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      mockUsersService.createOAuthUser.mockResolvedValue({
+        _id: 'mobile-user-1',
+        name: 'Mateo Mobile',
+        email: 'mobile@gmail.com',
+        role: 'CLIENT',
+        googleId: 'google-mobile-sub-99',
+        authProviders: ['google'],
+        isEmailVerified: true,
+      });
+      mockRefreshTokenModel.create.mockResolvedValue({});
+
+      const result = await service.loginWithGoogle({
+        idToken: 'android-id-token-123',
+      });
+
+      expect(result.isNewUser).toBe(true);
+      expect(result.user.email).toBe('mobile@gmail.com');
+      expect(result.access_token).toBe('mock-access-token');
+    });
+
+    it('debe rechazar idToken de Google cuya audiencia no coincide con ningún Client ID configurado', async () => {
+      mockConfigService.get.mockImplementation((key: string) => {
+        if (key === 'GOOGLE_CLIENT_ID') return 'web-client-id.apps.googleusercontent.com';
+        if (key === 'GOOGLE_ANDROID_CLIENT_ID')
+          return 'android-client-id.apps.googleusercontent.com';
+        return undefined;
+      });
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          sub: 'google-rogue-sub',
+          aud: 'unknown-attacker-client.apps.googleusercontent.com',
+          email: 'rogue@gmail.com',
+          email_verified: true,
+        }),
+      } as Response);
+
+      await expect(
+        service.loginWithGoogle({ idToken: 'rogue-id-token' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
   });
 });
