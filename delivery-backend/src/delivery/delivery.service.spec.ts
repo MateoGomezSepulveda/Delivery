@@ -366,5 +366,175 @@ describe('DeliveryService', () => {
         updatedOrder,
       );
     });
+
+    it('valida errores de deliverOrder (inexistente, ajeno o fuera de ruta)', async () => {
+      mockOrderModel.findById.mockResolvedValueOnce(null);
+      await expect(service.deliverOrder('rider-1', 'x')).rejects.toThrow(
+        NotFoundException,
+      );
+
+      mockOrderModel.findById.mockResolvedValueOnce({
+        _id: 'ord-1',
+        deliveryId: { toString: () => 'otro-rider' },
+        status: OrderStatus.OUT_FOR_DELIVERY,
+      });
+      await expect(service.deliverOrder('rider-1', 'ord-1')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockOrderModel.findById.mockResolvedValueOnce({
+        _id: 'ord-1',
+        deliveryId: { toString: () => 'rider-1' },
+        status: OrderStatus.CONFIRMED,
+      });
+      await expect(service.deliverOrder('rider-1', 'ord-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('Re-postulación, listado, disponibilidad, ubicación y consultas de órdenes', () => {
+    it('permite re-postular si la solicitud previa fue REJECTED y soporta listProfiles + getMyProfile', async () => {
+      const saveMock = jest.fn().mockResolvedValue({
+        _id: 'prof-rej',
+        status: DeliveryProfileStatus.PENDING,
+      });
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({
+        _id: 'prof-rej',
+        status: DeliveryProfileStatus.REJECTED,
+        save: saveMock,
+      });
+      mockUsersService.findOne.mockResolvedValueOnce({
+        _id: 'u1',
+        role: Role.CLIENT,
+        phone: '+573001112233',
+      });
+
+      const resubmitted = await service.createProfile('u1', {
+        vehicleType: VehicleType.BICYCLE,
+      });
+      expect(saveMock).toHaveBeenCalled();
+      expect(resubmitted.status).toBe(DeliveryProfileStatus.PENDING);
+
+      mockDeliveryProfileModel.find.mockReturnValueOnce({
+        populate: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockResolvedValue([{ _id: 'prof-1' }]),
+      });
+      const list = await service.listProfiles(DeliveryProfileStatus.PENDING);
+      expect(list).toHaveLength(1);
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce(null);
+      await expect(service.getMyProfile('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({ _id: 'prof-1' });
+      expect(await service.getMyProfile('u1')).toEqual({ _id: 'prof-1' });
+    });
+
+    it('controla updateAvailability y emite ubicación GPS en updateLocation', async () => {
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce(null);
+      await expect(
+        service.updateAvailability('u1', { isAvailable: true }),
+      ).rejects.toThrow(NotFoundException);
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({
+        _id: 'prof-1',
+        status: DeliveryProfileStatus.PENDING,
+      });
+      await expect(
+        service.updateAvailability('u1', { isAvailable: true }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({
+        _id: 'prof-1',
+        status: DeliveryProfileStatus.APPROVED,
+      });
+      mockDeliveryProfileModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'prof-1',
+        isAvailable: true,
+      });
+      const avail = await service.updateAvailability('u1', {
+        isAvailable: true,
+      });
+      expect(avail?.isAvailable).toBe(true);
+
+      mockDeliveryProfileModel.findOneAndUpdate.mockResolvedValueOnce({
+        _id: 'prof-1',
+        currentLocation: { lat: 6.24, lng: -75.57 },
+      });
+      mockOrderModel.find.mockResolvedValueOnce([
+        {
+          _id: { toString: () => 'ord-live' },
+          userId: { toString: () => 'client-live' },
+        },
+      ]);
+      await service.updateLocation('rider-1', { lat: 6.24, lng: -75.57 });
+      expect(mockEventsGateway.emitDeliveryLocationUpdate).toHaveBeenCalledWith(
+        'client-live',
+        {
+          orderId: 'ord-live',
+          lat: 6.24,
+          lng: -75.57,
+        },
+      );
+    });
+
+    it('consulta available/active orders y valida perfiles no aprobados o pedidos ya tomados en acceptOrder', async () => {
+      mockOrderModel.find.mockReturnValueOnce({
+        populate: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockResolvedValue([{ _id: 'ord-a' }]),
+      });
+      expect(await service.getAvailableOrders()).toHaveLength(1);
+
+      mockOrderModel.find.mockReturnValueOnce({
+        populate: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockResolvedValue([{ _id: 'ord-b' }]),
+      });
+      expect(await service.getActiveOrders('rider-1')).toHaveLength(1);
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce(null);
+      await expect(service.acceptOrder('rider-1', 'ord-1')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({
+        status: DeliveryProfileStatus.PENDING,
+        isAvailable: true,
+      });
+      await expect(service.acceptOrder('rider-1', 'ord-1')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({
+        status: DeliveryProfileStatus.APPROVED,
+        isAvailable: true,
+      });
+      mockOrderModel.findById.mockResolvedValueOnce({
+        _id: 'ord-1',
+        status: OrderStatus.DELIVERED,
+      });
+      await expect(service.acceptOrder('rider-1', 'ord-1')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce({
+        status: DeliveryProfileStatus.APPROVED,
+        isAvailable: true,
+      });
+      mockOrderModel.findById.mockResolvedValueOnce({
+        _id: 'ord-1',
+        status: OrderStatus.CONFIRMED,
+        deliveryId: 'other-rider',
+      });
+      await expect(service.acceptOrder('rider-1', 'ord-1')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockDeliveryProfileModel.findById.mockResolvedValueOnce(null);
+      await expect(
+        service.reviewProfileStatus('missing', DeliveryProfileStatus.APPROVED),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });

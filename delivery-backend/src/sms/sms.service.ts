@@ -16,11 +16,10 @@ export class SmsService {
   constructor(@Optional() private readonly configService?: ConfigService) {}
 
   private getConfigValue(key: string): string {
-    return (
-      this.configService?.get<string>(key) ||
-      process.env[key] ||
-      ''
-    ).trim();
+    const value = this.configService
+      ? this.configService.get<string>(key)
+      : process.env[key];
+    return (value ?? '').trim();
   }
 
   hasVerifyService(): boolean {

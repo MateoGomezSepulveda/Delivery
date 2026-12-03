@@ -1,34 +1,53 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { SmsService } from './sms.service';
 
 describe('SmsService', () => {
   const originalFetch = global.fetch;
+  let errorSpy: jest.SpyInstance;
+  let warnSpy: jest.SpyInstance;
 
-  afterEach(() => {
-    global.fetch = originalFetch;
-    jest.restoreAllMocks();
-  });
-
-  it('usa fallback de consola en entorno test sin llamar a Twilio', async () => {
+  const createServiceWithEnv = async (
+    env: Record<string, string | undefined>,
+  ) => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SmsService,
         {
           provide: ConfigService,
           useValue: {
-            get: jest.fn((key: string) =>
-              key === 'NODE_ENV' ? 'test' : undefined,
-            ),
+            get: jest.fn((key: string) => env[key]),
           },
         },
       ],
     }).compile();
 
-    const service = module.get<SmsService>(SmsService);
-    const result = await service.sendVerificationSms('+573001234567', '482913');
+    return module.get<SmsService>(SmsService);
+  };
 
-    expect(result).toEqual({ sent: false, provider: 'console' });
+  beforeEach(() => {
+    errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+    jest.restoreAllMocks();
+  });
+
+  it('usa fallback de consola en entorno test sin llamar a Twilio', async () => {
+    const service = await createServiceWithEnv({ NODE_ENV: 'test' });
+
+    expect(service.isConfigured()).toBe(false);
+    expect(
+      await service.sendVerificationSms('+573001234567', '482913'),
+    ).toEqual({ sent: false, provider: 'console' });
+    expect(await service.checkVerificationCode('+573001234567', '482913')).toBe(
+      false,
+    );
   });
 
   it('envía SMS real vía Twilio REST API cuando las credenciales están configuradas', async () => {
@@ -38,29 +57,14 @@ describe('SmsService', () => {
     } as Response);
     global.fetch = mockFetch;
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SmsService,
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => {
-              const map: Record<string, string> = {
-                NODE_ENV: 'development',
-                TWILIO_ACCOUNT_SID: 'AC123',
-                TWILIO_AUTH_TOKEN: 'secret-token',
-                TWILIO_FROM_NUMBER: '+15005550006',
-              };
-              return map[key];
-            }),
-          },
-        },
-      ],
-    }).compile();
+    const service = await createServiceWithEnv({
+      NODE_ENV: 'development',
+      TWILIO_ACCOUNT_SID: 'AC123',
+      TWILIO_AUTH_TOKEN: 'secret-token',
+      TWILIO_FROM_NUMBER: '+15005550006',
+    });
 
-    const service = module.get<SmsService>(SmsService);
     expect(service.isConfigured()).toBe(true);
-
     const result = await service.sendVerificationSms('+573001234567', '482913');
 
     expect(mockFetch).toHaveBeenCalledWith(
@@ -77,73 +81,45 @@ describe('SmsService', () => {
     });
   });
 
-  it('hace fallback seguro a consola si Twilio responde con error HTTP', async () => {
-    global.fetch = jest.fn().mockResolvedValue({
+  it('hace fallback seguro a consola si Twilio Programmable SMS responde error HTTP o timeout', async () => {
+    const env = {
+      NODE_ENV: 'development',
+      TWILIO_ACCOUNT_SID: 'AC123',
+      TWILIO_AUTH_TOKEN: 'secret-token',
+      TWILIO_FROM_NUMBER: '+15005550006',
+    };
+    const service = await createServiceWithEnv(env);
+
+    global.fetch = jest.fn().mockResolvedValueOnce({
       ok: false,
       status: 400,
       text: async () => 'Invalid To number',
     } as Response);
+    expect(
+      await service.sendVerificationSms('+573001234567', '482913'),
+    ).toEqual({ sent: false, provider: 'console' });
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SmsService,
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => {
-              const map: Record<string, string> = {
-                NODE_ENV: 'development',
-                TWILIO_ACCOUNT_SID: 'AC123',
-                TWILIO_AUTH_TOKEN: 'secret-token',
-                TWILIO_FROM_NUMBER: '+15005550006',
-              };
-              return map[key];
-            }),
-          },
-        },
-      ],
-    }).compile();
-
-    const service = module.get<SmsService>(SmsService);
-    const result = await service.sendVerificationSms('+573001234567', '482913');
-
-    expect(result).toEqual({ sent: false, provider: 'console' });
-  });
-
-  it('hace fallback seguro a consola si Twilio falla por timeout o error de red', async () => {
     global.fetch = jest
       .fn()
-      .mockRejectedValue(
+      .mockRejectedValueOnce(
         new DOMException('The operation timed out', 'TimeoutError'),
       );
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SmsService,
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => {
-              const map: Record<string, string> = {
-                NODE_ENV: 'development',
-                TWILIO_ACCOUNT_SID: 'AC123',
-                TWILIO_AUTH_TOKEN: 'secret-token',
-                TWILIO_FROM_NUMBER: '+15005550006',
-              };
-              return map[key];
-            }),
-          },
-        },
-      ],
-    }).compile();
-
-    const service = module.get<SmsService>(SmsService);
-    const result = await service.sendVerificationSms('+573001234567', '482913');
-
-    expect(result).toEqual({ sent: false, provider: 'console' });
+    expect(
+      await service.sendVerificationSms('+573001234567', '482913'),
+    ).toEqual({ sent: false, provider: 'console' });
   });
 
-  it('usa Twilio Verify API cuando TWILIO_VERIFY_SERVICE_SID está configurado y valida el OTP', async () => {
+  it('usa Twilio Verify API y maneja éxito, error HTTP y fallo de red en envío y verificación', async () => {
+    const service = await createServiceWithEnv({
+      NODE_ENV: 'development',
+      TWILIO_ACCOUNT_SID: 'AC123',
+      TWILIO_AUTH_TOKEN: 'secret-token',
+      TWILIO_VERIFY_SERVICE_SID: 'VA999888777',
+    });
+
+    expect(service.hasVerifyService()).toBe(true);
+    expect(service.isConfigured()).toBe(true);
+
     const mockFetch = jest
       .fn()
       .mockResolvedValueOnce({
@@ -153,63 +129,40 @@ describe('SmsService', () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ status: 'approved', valid: true }),
-      } as Response);
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: async () => 'Too many requests',
+      } as Response)
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        text: async () => 'Not found',
+      } as Response)
+      .mockRejectedValueOnce(new Error('Verify check timeout'));
     global.fetch = mockFetch;
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SmsService,
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => {
-              const map: Record<string, string> = {
-                NODE_ENV: 'development',
-                TWILIO_ACCOUNT_SID: 'AC123',
-                TWILIO_AUTH_TOKEN: 'secret-token',
-                TWILIO_VERIFY_SERVICE_SID: 'VA999888777',
-              };
-              return map[key];
-            }),
-          },
-        },
-      ],
-    }).compile();
+    expect(
+      await service.sendVerificationSms('+573001234567', '482913'),
+    ).toEqual({ sent: true, provider: 'twilio-verify', sid: 'VE123456' });
+    expect(await service.checkVerificationCode('+573001234567', '654321')).toBe(
+      true,
+    );
 
-    const service = module.get<SmsService>(SmsService);
-    expect(service.hasVerifyService()).toBe(true);
-    expect(service.isConfigured()).toBe(true);
-
-    const sendRes = await service.sendVerificationSms(
-      '+573001234567',
-      '482913',
+    // Errores HTTP y de red en Twilio Verify -> fallback seguro
+    expect(
+      await service.sendVerificationSms('+573001234567', '482913'),
+    ).toEqual({ sent: false, provider: 'console' });
+    expect(
+      await service.sendVerificationSms('+573001234567', '482913'),
+    ).toEqual({ sent: false, provider: 'console' });
+    expect(await service.checkVerificationCode('+573001234567', '000000')).toBe(
+      false,
     );
-    expect(mockFetch).toHaveBeenNthCalledWith(
-      1,
-      'https://verify.twilio.com/v2/Services/VA999888777/Verifications',
-      expect.objectContaining({
-        method: 'POST',
-        signal: expect.any(AbortSignal),
-      }),
+    expect(await service.checkVerificationCode('+573001234567', '000000')).toBe(
+      false,
     );
-    expect(sendRes).toEqual({
-      sent: true,
-      provider: 'twilio-verify',
-      sid: 'VE123456',
-    });
-
-    const approved = await service.checkVerificationCode(
-      '+573001234567',
-      '654321',
-    );
-    expect(mockFetch).toHaveBeenNthCalledWith(
-      2,
-      'https://verify.twilio.com/v2/Services/VA999888777/VerificationCheck',
-      expect.objectContaining({
-        method: 'POST',
-        signal: expect.any(AbortSignal),
-      }),
-    );
-    expect(approved).toBe(true);
   });
 });

@@ -2,6 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import {
+  buildMobilePaymentTargetUrl,
+  isAllowedMobileReturnUrl,
+  isCustomMobileScheme,
+} from './payment-return.util';
 
 describe('PaymentsController', () => {
   let controller: PaymentsController;
@@ -134,5 +139,25 @@ describe('PaymentsController', () => {
         'deliverypro://payments/success?external_reference=order-5',
       ),
     );
+  });
+
+  it('valida whitelist estricta y edge cases de payment-return.util', () => {
+    expect(isAllowedMobileReturnUrl('javascript:alert(1)')).toBe(false);
+    expect(isAllowedMobileReturnUrl('data:text/html,hi')).toBe(false);
+    expect(isAllowedMobileReturnUrl('//evil.com')).toBe(false);
+    expect(isAllowedMobileReturnUrl('not a url')).toBe(false);
+    expect(
+      isAllowedMobileReturnUrl('https://app.deliverypro.co/payments', [
+        'https://app.deliverypro.co',
+      ]),
+    ).toBe(true);
+    expect(isCustomMobileScheme(undefined)).toBe(false);
+    expect(
+      buildMobilePaymentTargetUrl(
+        'deliverypro://payments/success',
+        'success',
+        new URLSearchParams(),
+      ),
+    ).toBe('deliverypro://payments/success');
   });
 });

@@ -282,5 +282,107 @@ describe('ProductsService', () => {
         { new: true },
       );
     });
+
+    it('findAll aplica filtros de texto, categoría, disponibilidad, rango de precios y ordenamiento', async () => {
+      const chain = {
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        populate: jest.fn().mockResolvedValue([{ _id: 'p1', name: 'Ron' }]),
+      };
+      mockProductModel.find.mockReturnValueOnce(chain);
+      mockProductModel.countDocuments.mockResolvedValueOnce(1);
+
+      const res = await service.findAll({
+        page: 2,
+        limit: 5,
+        search: 'ron',
+        categoryId: 'cat-1',
+        available: true,
+        minPrice: 10000,
+        maxPrice: 90000,
+        sortBy: 'price',
+        sortOrder: 'asc',
+      });
+
+      expect(mockProductModel.find).toHaveBeenCalledWith({
+        $text: { $search: 'ron' },
+        categoryId: 'cat-1',
+        available: true,
+        price: { $gte: 10000, $lte: 90000 },
+      });
+      expect(chain.sort).toHaveBeenCalledWith({ price: 1 });
+      expect(res.meta).toEqual({ total: 1, page: 2, lastPage: 1 });
+    });
+
+    it('reactiva available=true al reponer stock desde 0, normaliza costPrice/lowStockThreshold y elimina producto libre con su imagen S3', async () => {
+      mockProductModel.findById.mockResolvedValueOnce({
+        _id: 'p1',
+        stock: 0,
+        available: false,
+      });
+      mockProductModel.findByIdAndUpdate.mockResolvedValueOnce({
+        _id: 'p1',
+        stock: 8,
+        available: true,
+        costPrice: 5000,
+        lowStockThreshold: 3,
+      });
+
+      const updated = await service.update('p1', {
+        stock: 8,
+        costPrice: 5000,
+        lowStockThreshold: 3,
+      });
+      expect(updated?.available).toBe(true);
+
+      // remove exitoso
+      mockProductModel.findById.mockResolvedValueOnce({
+        _id: 'p1',
+        image: 'https://bucket.s3.amazonaws.com/products/p1.jpg',
+      });
+      mockOrderModel.findOne.mockResolvedValueOnce(null);
+      mockProductModel.findByIdAndDelete.mockResolvedValueOnce({ _id: 'p1' });
+
+      await service.remove('p1');
+      expect(mockUploadsService.deleteFile).toHaveBeenCalledWith(
+        'https://bucket.s3.amazonaws.com/products/p1.jpg',
+      );
+
+      // findByCategory y restoreStockForOrder reactivando producto agotado
+      mockProductModel.find.mockResolvedValueOnce([{ _id: 'p1' }]);
+      expect(await service.findByCategory('cat-1')).toEqual([{ _id: 'p1' }]);
+
+      mockProductModel.findByIdAndUpdate.mockResolvedValueOnce({
+        _id: 'p1',
+        stock: 3,
+        available: false,
+      });
+      mockProductModel.updateOne.mockResolvedValueOnce({});
+      await service.restoreStockForOrder([{ productId: 'p1', quantity: 3 }]);
+      expect(mockProductModel.updateOne).toHaveBeenCalledWith(
+        { _id: 'p1' },
+        { $set: { available: true } },
+      );
+    });
+
+    it('lanza error claro cuando un producto no existe o está agotado durante reserveStockForOrder', async () => {
+      mockProductModel.findOneAndUpdate.mockResolvedValueOnce(null);
+      mockProductModel.findById.mockResolvedValueOnce(null);
+      await expect(
+        service.reserveStockForOrder([{ productId: 'gone', quantity: 1 }]),
+      ).rejects.toThrow(BadRequestException);
+
+      mockProductModel.findOneAndUpdate.mockResolvedValueOnce(null);
+      mockProductModel.findById.mockResolvedValueOnce({
+        _id: 'soldout',
+        name: 'Aguardiente',
+        stock: 0,
+        available: false,
+      });
+      await expect(
+        service.reserveStockForOrder([{ productId: 'soldout', quantity: 1 }]),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 });

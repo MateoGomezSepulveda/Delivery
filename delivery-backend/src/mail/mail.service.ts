@@ -30,30 +30,24 @@ export class MailService {
     }
   }
 
+  private getConfigValue(key: string): string {
+    const value = this.configService
+      ? this.configService.get<string>(key)
+      : process.env[key];
+    return (value ?? '').trim();
+  }
+
   private getFromAddress(): string {
     return (
-      this.configService?.get<string>('MAIL_FROM') ||
-      process.env.MAIL_FROM ||
+      this.getConfigValue('MAIL_FROM') ||
       '"DeliveryPro" <noreply@deliverypro.com>'
     );
   }
 
   private async initTransporter(): Promise<void> {
-    const smtpHost = (
-      this.configService?.get<string>('SMTP_HOST') ||
-      process.env.SMTP_HOST ||
-      ''
-    ).trim();
-    const smtpUser = (
-      this.configService?.get<string>('SMTP_USER') ||
-      process.env.SMTP_USER ||
-      ''
-    ).trim();
-    const rawSmtpPass = (
-      this.configService?.get<string>('SMTP_PASS') ||
-      process.env.SMTP_PASS ||
-      ''
-    ).trim();
+    const smtpHost = this.getConfigValue('SMTP_HOST');
+    const smtpUser = this.getConfigValue('SMTP_USER');
+    const rawSmtpPass = this.getConfigValue('SMTP_PASS');
     const smtpPass = smtpHost.toLowerCase().includes('gmail')
       ? rawSmtpPass.replace(/\s+/g, '')
       : rawSmtpPass;
@@ -65,18 +59,10 @@ export class MailService {
         // Ignore if runtime does not support changing DNS result order
       }
 
-      const smtpPort = Number(
-        this.configService?.get<string>('SMTP_PORT') ||
-          process.env.SMTP_PORT ||
-          587,
-      );
-      const smtpSecureRaw =
-        this.configService?.get<string>('SMTP_SECURE') ||
-        process.env.SMTP_SECURE;
+      const smtpPort = Number(this.getConfigValue('SMTP_PORT') || 587);
+      const smtpSecureRaw = this.getConfigValue('SMTP_SECURE');
       const secure =
-        smtpSecureRaw !== undefined
-          ? smtpSecureRaw === 'true'
-          : smtpPort === 465;
+        smtpSecureRaw !== '' ? smtpSecureRaw === 'true' : smtpPort === 465;
 
       this.transporter = nodemailer.createTransport({
         host: smtpHost,
@@ -172,6 +158,7 @@ export class MailService {
               ),
             );
           }, timeoutMs);
+          timer.unref?.();
         }),
       ]);
     } catch (error) {

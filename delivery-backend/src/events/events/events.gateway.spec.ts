@@ -85,6 +85,66 @@ describe('EventsGateway', () => {
     });
   });
 
+  it('emite order_status_updated y delivery_location_updated hacia la sala del usuario', () => {
+    const emitMock = jest.fn();
+    const toMock = jest.fn().mockReturnValue({ emit: emitMock });
+    gateway.server = { to: toMock } as any;
+
+    gateway.emitOrderStatusUpdate('user-9', { status: 'DELIVERED' });
+    expect(toMock).toHaveBeenCalledWith('user-9');
+    expect(emitMock).toHaveBeenCalledWith('order_status_updated', {
+      status: 'DELIVERED',
+    });
+
+    gateway.emitDeliveryLocationUpdate('user-9', { lat: 6.25, lng: -75.56 });
+    expect(emitMock).toHaveBeenCalledWith('delivery_location_updated', {
+      lat: 6.25,
+      lng: -75.56,
+    });
+  });
+
+  it('une a usuarios CLIENT solo a su sala privada y rechaza conexiones sin token o con JWT inválido', async () => {
+    mockJwtService.verify.mockReturnValueOnce({
+      sub: 'client-1',
+      role: 'CLIENT',
+    });
+
+    const clientSock = {
+      id: 'sock-client',
+      handshake: { auth: {}, headers: {}, query: { token: 'plain-jwt' } },
+      join: jest.fn(),
+      disconnect: jest.fn(),
+    } as any;
+
+    await gateway.handleConnection(clientSock);
+    expect(clientSock.join).toHaveBeenCalledWith('client-1');
+    expect(clientSock.join).not.toHaveBeenCalledWith(RIDERS_AVAILABLE_ROOM);
+    expect(clientSock.disconnect).not.toHaveBeenCalled();
+
+    const noTokenSock = {
+      id: 'sock-empty',
+      handshake: { auth: {}, headers: {}, query: {} },
+      join: jest.fn(),
+      disconnect: jest.fn(),
+    } as any;
+    await gateway.handleConnection(noTokenSock);
+    expect(noTokenSock.disconnect).toHaveBeenCalled();
+
+    mockJwtService.verify.mockImplementationOnce(() => {
+      throw new Error('jwt expired');
+    });
+    const badSock = {
+      id: 'sock-bad',
+      handshake: { auth: { token: 'expired' }, headers: {}, query: {} },
+      join: jest.fn(),
+      disconnect: jest.fn(),
+    } as any;
+    await gateway.handleConnection(badSock);
+    expect(badSock.disconnect).toHaveBeenCalled();
+
+    expect(() => gateway.handleDisconnect(clientSock)).not.toThrow();
+  });
+
   describe('CORS estricto compartido (REST & WebSockets)', () => {
     it('rechaza orígenes no autorizados en producción y bloquea wildcard * en producción', () => {
       const allowed = parseAllowedOrigins(

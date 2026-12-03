@@ -85,6 +85,11 @@ const mockProductsService = {
   restoreStockForOrder: jest.fn(),
 };
 
+const mockPaymentsService = {
+  createPreference: jest.fn(),
+  verifyPayment: jest.fn(),
+};
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('OrdersService', () => {
@@ -98,7 +103,7 @@ describe('OrdersService', () => {
         { provide: CartService, useValue: mockCartService },
         {
           provide: PaymentsService,
-          useValue: { createPreference: jest.fn(), verifyPayment: jest.fn() },
+          useValue: mockPaymentsService,
         },
         {
           provide: UsersService,
@@ -662,6 +667,128 @@ describe('OrdersService', () => {
       await expect(service.payOrder(mockOrderId, mockUserId)).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    it('genera paymentUrl en payOrder con opciones móviles y rechaza estados no pagables', async () => {
+      const saveMock = jest.fn().mockResolvedValue(true);
+      const mpOrder = {
+        ...mockOrder,
+        status: OrderStatus.PENDING,
+        paymentMethod: PaymentMethod.MERCADOPAGO,
+        userId: { _id: { toString: () => mockUserId } },
+        save: saveMock,
+      };
+      const chain1 = { populate: jest.fn().mockReturnThis() };
+      chain1.populate
+        .mockReturnValueOnce(chain1)
+        .mockResolvedValueOnce(mpOrder);
+      mockOrderModel.findById.mockReturnValueOnce(chain1);
+      mockPaymentsService.createPreference.mockResolvedValueOnce(
+        'https://sandbox.mercadopago.com/checkout',
+      );
+
+      const res = await service.payOrder(mockOrderId, mockUserId, {
+        platform: 'mobile',
+        returnUrl: 'deliverypro://payments',
+      });
+
+      expect(res).toEqual({
+        paymentUrl: 'https://sandbox.mercadopago.com/checkout',
+      });
+      expect(mockPaymentsService.createPreference).toHaveBeenCalledWith(
+        mpOrder,
+        mockOrderId,
+        { platform: 'mobile', returnUrl: 'deliverypro://payments' },
+      );
+      expect(saveMock).toHaveBeenCalled();
+
+      const paidOrder = {
+        ...mockOrder,
+        status: OrderStatus.DELIVERED,
+        paymentMethod: PaymentMethod.MERCADOPAGO,
+        userId: { _id: { toString: () => mockUserId } },
+      };
+      const chain2 = { populate: jest.fn().mockReturnThis() };
+      chain2.populate
+        .mockReturnValueOnce(chain2)
+        .mockResolvedValueOnce(paidOrder);
+      mockOrderModel.findById.mockReturnValueOnce(chain2);
+
+      await expect(service.payOrder(mockOrderId, mockUserId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('verifyOrderPayment delega en PaymentsService y rechaza pedidos contraentrega', async () => {
+      const mpOrder = {
+        ...mockOrder,
+        paymentMethod: PaymentMethod.MERCADOPAGO,
+        userId: { _id: { toString: () => mockUserId } },
+      };
+      const chain1 = { populate: jest.fn().mockReturnThis() };
+      chain1.populate
+        .mockReturnValueOnce(chain1)
+        .mockResolvedValueOnce(mpOrder);
+      mockOrderModel.findById.mockReturnValueOnce(chain1);
+      mockPaymentsService.verifyPayment.mockResolvedValueOnce({
+        status: OrderStatus.PAID,
+      });
+
+      const verified = await service.verifyOrderPayment(
+        mockOrderId,
+        { userId: mockUserId, role: 'CLIENT' },
+        '998877',
+      );
+      expect(verified.status).toBe(OrderStatus.PAID);
+
+      const cashOrder = {
+        ...mockOrder,
+        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+        userId: { _id: { toString: () => mockUserId } },
+      };
+      const chain2 = { populate: jest.fn().mockReturnThis() };
+      chain2.populate
+        .mockReturnValueOnce(chain2)
+        .mockResolvedValueOnce(cashOrder);
+      mockOrderModel.findById.mockReturnValueOnce(chain2);
+
+      await expect(
+        service.verifyOrderPayment(
+          mockOrderId,
+          { userId: mockUserId, role: 'CLIENT' },
+          '998877',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('findAllOrders aplica filtros de estado y fechas y getDeliveryFeeEstimate retorna COP FLAT', async () => {
+      const chain = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        populate: jest.fn().mockReturnThis(),
+      };
+      chain.populate
+        .mockReturnValueOnce(chain)
+        .mockReturnValueOnce(chain)
+        .mockResolvedValueOnce([mockOrder]);
+      mockOrderModel.find.mockReturnValueOnce(chain);
+      mockOrderModel.countDocuments.mockResolvedValueOnce(1);
+
+      const res = await service.findAllOrders({
+        page: 1,
+        limit: 10,
+        status: OrderStatus.CONFIRMED,
+        dateFrom: '2026-11-01',
+        dateTo: '2026-12-01',
+      });
+
+      expect(res.data).toHaveLength(1);
+      expect(service.getDeliveryFeeEstimate('Calle 1', 20000)).toEqual({
+        deliveryFee: 5000,
+        currency: 'COP',
+        pricingMode: 'FLAT',
+      });
     });
   });
 });

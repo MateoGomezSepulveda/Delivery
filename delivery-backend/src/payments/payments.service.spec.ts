@@ -276,5 +276,71 @@ describe('PaymentsService', () => {
       expect(res.status).toBe(OrderStatus.PREPARING);
       expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
     });
+
+    it('maneja estados rejected y pending de MercadoPago y rechaza si falta external_reference o la orden no existe', async () => {
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 101,
+        status: 'rejected',
+        external_reference: 'order-rej',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-rej',
+          userId: 'user-1',
+          status: OrderStatus.PENDING,
+        }),
+      });
+      mockOrderModel.findByIdAndUpdate.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-rej',
+          userId: 'user-1',
+          status: OrderStatus.FAILED,
+          paymentStatus: PaymentStatus.FAILED,
+        }),
+      });
+
+      const rejRes = await service.verifyPayment('101');
+      expect(rejRes.status).toBe(OrderStatus.FAILED);
+
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 102,
+        status: 'in_process',
+        external_reference: 'order-pend',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-pend',
+          userId: 'user-1',
+          status: OrderStatus.PENDING,
+        }),
+      });
+      mockOrderModel.findByIdAndUpdate.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-pend',
+          userId: 'user-1',
+          status: OrderStatus.PENDING,
+          paymentStatus: PaymentStatus.PENDING,
+        }),
+      });
+      const pendRes = await service.verifyPayment('102');
+      expect(pendRes.status).toBe(OrderStatus.PENDING);
+
+      mockPaymentGet.mockResolvedValueOnce({ id: 103, status: 'approved' });
+      await expect(service.verifyPayment('103')).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 104,
+        status: 'approved',
+        external_reference: 'missing-order',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+      await expect(service.verifyPayment('104')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
   });
 });

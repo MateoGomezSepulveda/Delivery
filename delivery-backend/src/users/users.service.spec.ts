@@ -23,19 +23,24 @@ describe('UsersService', () => {
   let service: UsersService;
 
   // 1. "Mockeamos" (Simulamos) los métodos de Mongoose para no tocar la BD real
-  const mockUserModel = {
-    find: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockReturnThis(),
-    skip: jest.fn().mockReturnThis(),
-    select: jest.fn().mockResolvedValue([]),
-    countDocuments: jest.fn().mockResolvedValue(0),
-    findOne: jest.fn(),
-    findById: jest.fn(),
-    findByIdAndUpdate: jest.fn(),
-    findOneAndUpdate: jest.fn(),
-    findByIdAndDelete: jest.fn(),
-    updateMany: jest.fn(),
-  };
+  const mockUserSave = jest.fn();
+  const mockUserModel: any = jest.fn().mockImplementation((doc: any) => ({
+    ...doc,
+    save: mockUserSave.mockImplementation(async () => ({
+      toObject: () => ({ _id: 'new-user-id', ...doc }),
+    })),
+  }));
+  mockUserModel.find = jest.fn().mockReturnThis();
+  mockUserModel.limit = jest.fn().mockReturnThis();
+  mockUserModel.skip = jest.fn().mockReturnThis();
+  mockUserModel.select = jest.fn().mockResolvedValue([]);
+  mockUserModel.countDocuments = jest.fn().mockResolvedValue(0);
+  mockUserModel.findOne = jest.fn();
+  mockUserModel.findById = jest.fn();
+  mockUserModel.findByIdAndUpdate = jest.fn();
+  mockUserModel.findOneAndUpdate = jest.fn();
+  mockUserModel.findByIdAndDelete = jest.fn();
+  mockUserModel.updateMany = jest.fn();
 
   const mockUploadsService = {
     deleteFile: jest.fn().mockResolvedValue(undefined),
@@ -361,6 +366,215 @@ describe('UsersService', () => {
       await expect(
         service.deleteOwnAccount('64a000000000000000000099'),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('lanza NotFoundException si la cuenta no existe o ya fue eliminada', async () => {
+      mockUserModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+      await expect(service.deleteOwnAccount('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('CRUD, OAuth helpers, password update y remove', () => {
+    it('findAll filtra cuentas eliminadas y aplica búsqueda paginada', async () => {
+      const chain = {
+        limit: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        select: jest.fn().mockResolvedValue([{ _id: 'u1', name: 'Mateo' }]),
+      };
+      mockUserModel.find.mockReturnValueOnce(chain);
+      mockUserModel.countDocuments.mockResolvedValueOnce(1);
+
+      const res = await service.findAll({ page: 1, limit: 10, search: 'Mat' });
+
+      expect(mockUserModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isDeleted: { $ne: true },
+          $or: expect.any(Array),
+        }),
+      );
+      expect(res.meta).toEqual({ total: 1, page: 1, lastPage: 1 });
+    });
+
+    it('create normaliza email/teléfono, hashea contraseña y rechaza duplicado o teléfono inválido', async () => {
+      mockUserModel.findOne.mockResolvedValueOnce(null);
+      const created = await service.create({
+        name: 'Ana',
+        email: '  Ana@Mail.com ',
+        password: 'Password123!',
+        phone: '300 123 4567',
+      });
+      expect(created.email).toBe('ana@mail.com');
+      expect((created as any).password).toBeUndefined();
+      expect(created.phone).toBe('+573001234567');
+
+      mockUserModel.findOne.mockResolvedValueOnce({ _id: 'dup' });
+      await expect(
+        service.create({
+          name: 'Ana',
+          email: 'ana@mail.com',
+          password: 'Password123!',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      mockUserModel.findOne.mockResolvedValueOnce(null);
+      await expect(
+        service.create({
+          name: 'Ana',
+          email: 'nueva@mail.com',
+          password: 'Password123!',
+          phone: '123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('createOAuthUser, búsquedas por proveedor y link/unlink OAuth funcionan correctamente', async () => {
+      const oauthUser = await service.createOAuthUser({
+        name: 'Luis',
+        email: 'LUIS@MAIL.COM',
+        provider: 'google',
+        providerId: 'g-123',
+        avatarUrl: 'https://img.example.com/a.jpg',
+      });
+      expect(oauthUser.email).toBe('luis@mail.com');
+      expect(oauthUser.authProviders).toEqual(['google']);
+
+      mockUserModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({ _id: 'u1' }),
+      });
+      expect(await service.findByIdWithAuth('u1')).toEqual({ _id: 'u1' });
+
+      mockUserModel.findOne.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'g1' }),
+        }),
+      });
+      expect(await service.findByGoogleId('g-123')).toEqual({ _id: 'g1' });
+
+      mockUserModel.findOne.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ _id: 'f1' }),
+        }),
+      });
+      expect(await service.findByFacebookId('fb-1')).toEqual({ _id: 'f1' });
+
+      mockUserModel.findByIdAndUpdate.mockReturnValueOnce({
+        select: jest.fn().mockResolvedValue({ _id: 'u1', googleId: 'g-123' }),
+      });
+      await service.linkOAuthProvider('u1', 'google', 'g-123', {
+        avatarUrl: 'https://img.example.com/a.jpg',
+        markEmailVerified: true,
+      });
+      expect(mockUserModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        'u1',
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            googleId: 'g-123',
+            isEmailVerified: true,
+          }),
+          $addToSet: { authProviders: 'google' },
+        }),
+        { new: true },
+      );
+
+      mockUserModel.findByIdAndUpdate.mockReturnValueOnce({
+        select: jest.fn().mockResolvedValue({ _id: 'u1' }),
+      });
+      await service.unlinkOAuthProvider('u1', 'facebook');
+      expect(mockUserModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        'u1',
+        { $unset: { facebookId: '' }, $pull: { authProviders: 'facebook' } },
+        { new: true },
+      );
+    });
+
+    it('update hashea contraseña, añade proveedor local y limpia avatar previo en S3', async () => {
+      mockUserModel.findById.mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: 'u1',
+            avatarUrl: 'https://bucket.s3.amazonaws.com/avatars/old.jpg',
+          }),
+        }),
+      });
+      mockUserModel.findByIdAndUpdate.mockReturnValueOnce({
+        select: jest.fn().mockResolvedValue({ _id: 'u1', name: 'Mateo' }),
+      });
+
+      await service.update('u1', {
+        password: 'NewPassword123!',
+        avatarUrl: 'https://bucket.s3.amazonaws.com/avatars/new.jpg',
+      });
+
+      expect(mockUploadsService.deleteFile).toHaveBeenCalledWith(
+        'https://bucket.s3.amazonaws.com/avatars/old.jpg',
+      );
+      expect(mockUserModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        'u1',
+        expect.objectContaining({
+          $addToSet: { authProviders: 'local' },
+        }),
+        { new: true },
+      );
+    });
+
+    it('remove limpia tokens y avatar en S3 y lanza NotFoundException si el usuario no existe', async () => {
+      mockUserModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'u-del',
+          avatarUrl: 'https://bucket.s3.amazonaws.com/avatars/del.jpg',
+        }),
+      });
+      mockUserModel.findByIdAndDelete.mockResolvedValueOnce({ _id: 'u-del' });
+
+      const removed = await service.remove('u-del');
+      expect(removed).toEqual({ _id: 'u-del' });
+      expect(mockUploadsService.deleteFile).toHaveBeenCalledWith(
+        'https://bucket.s3.amazonaws.com/avatars/del.jpg',
+      );
+      expect(mockRefreshTokenModel.deleteMany).toHaveBeenCalled();
+
+      mockUserModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+      await expect(service.remove('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('markPhoneAsVerified, changeRole y removeInvalidFcmTokens ejecutan actualizaciones correctamente', async () => {
+      mockUserModel.findByIdAndUpdate.mockReturnValueOnce({
+        select: jest
+          .fn()
+          .mockResolvedValue({ _id: 'u1', isPhoneVerified: true }),
+      });
+      expect((await service.markPhoneAsVerified('u1'))?.isPhoneVerified).toBe(
+        true,
+      );
+
+      mockUserModel.findByIdAndUpdate.mockReturnValueOnce({
+        select: jest.fn().mockResolvedValue({ _id: 'u1', role: Role.DELIVERY }),
+      });
+      expect((await service.changeRole('u1', Role.DELIVERY))?.role).toBe(
+        Role.DELIVERY,
+      );
+
+      mockUserModel.updateMany.mockResolvedValueOnce({ modifiedCount: 1 });
+      await service.removeInvalidFcmTokens(['bad-1', 'bad-1', '  ']);
+      expect(mockUserModel.updateMany).toHaveBeenCalledWith(
+        { fcmTokens: { $in: ['bad-1'] } },
+        { $pull: { fcmTokens: { $in: ['bad-1'] } } },
+      );
+
+      await expect(service.registerFcmToken('u1', '   ')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.removeFcmToken('u1', '   ')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });

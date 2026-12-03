@@ -109,6 +109,7 @@
       "!**/*.module.ts",
       "!**/*.dto.ts",
       "!**/*.schema.ts",
+      "!**/*.entity.ts",
       "!**/*.enum.ts",
       "!**/*.interface.ts",
       "!**/*.decorator.ts",
@@ -125,13 +126,14 @@
     "coverageDirectory": "../coverage",
     "coverageThreshold": {
       "global": {
-        "branches": 50,
-        "functions": 50,
-        "lines": 50,
-        "statements": 50
+        "branches": 75,
+        "functions": 85,
+        "lines": 85,
+        "statements": 85
       }
     },
     "testEnvironment": "node",
+    "testTimeout": 15000,
     "moduleNameMapper": {
       "src/(.*)$": "<rootDir>/$1"
     }

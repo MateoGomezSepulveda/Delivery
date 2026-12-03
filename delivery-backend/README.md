@@ -273,7 +273,7 @@ docker compose up -d --build api
   - ✅ **Events**: Integración de WebSockets (`socket.io`) para emitir cambios de estado (`order_status_updated`), ubicación del repartidor (`delivery_location_updated`) y alertas en vivo de pedidos disponibles (`new_available_order` / `order_taken` en sala `riders_available`, consumidas en tiempo real por el Rider Portal en `DeliveryLayout`).
   - ✅ **Reviews**: Reseñas con validación de pedido `DELIVERED`, verificación de que el producto pertenece a la orden, índice único `{ user, product, order }` y moderación por Admin.
   - ✅ **Coupons**: CRUD de cupones (Admin) y endpoint `apply` con validación de expiración, límite de usos, uso único por usuario, monto mínimo y tope de descuento.
-  - ✅ **CI**: Specs de todos los módulos con mocks completos; **20 suites / 211 tests unitarios** + **7 tests E2E** pasando y `nest build` verificado.
+  - ✅ **CI**: Specs de todos los módulos con mocks completos; **21 suites / 235 tests unitarios** (**92.06% statements / 92.94% lines / 92.82% functions / 76.00% branches**) + **7 tests E2E** pasando y `nest build` verificado.
 
 - ✅ **Fase 6 (Rendimiento y Escala) + Cierre Técnico Pre-Producción**:
   - ✅ **Cache con Redis**: `@nestjs/cache-manager` + `@keyv/redis` aplicado en Categorías (1h) y Productos (10min).
