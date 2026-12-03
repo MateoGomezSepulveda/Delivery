@@ -15,10 +15,7 @@ import {
 } from './schemas/delivery-profile.schema';
 import { Order, OrderDocument } from 'src/orders/schemas/order.schema';
 import { OrderStatus } from 'src/orders/order-status.enum';
-import {
-  PaymentMethod,
-  PaymentStatus,
-} from 'src/orders/payment-method.enum';
+import { PaymentMethod, PaymentStatus } from 'src/orders/payment-method.enum';
 import { CreateDeliveryProfileDto } from './dto/create-delivery-profile.dto';
 import { UpdateLocationDto } from './dto/update-location.dto';
 import { UpdateAvailabilityDto } from './dto/update-availability.dto';

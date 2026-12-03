@@ -104,12 +104,12 @@ Las siguientes fases centrales ya están implementadas y probadas (con Tests Uni
   - ✅ **Reviews**: Reseñas y calificaciones (1-5) solo sobre productos de pedidos `DELIVERED`, con índice único anti-duplicados y lectura pública.
   - ✅ **Coupons**: Cupones promocionales (`PERCENTAGE` / `FIXED`) con monto mínimo, tope de descuento, expiración, límite de usos y un uso por usuario.
 
-- ✅ **Fase 6 (Rendimiento y Escala)**:
+- ✅ **Fase 6 (Rendimiento, Escala y Cierre Técnico Pre-Producción)**:
   - ✅ **Cache con Redis**: `@nestjs/cache-manager` + `@keyv/redis` aplicado en Categorías (1h) y Productos (10min).
   - ✅ **Colas con BullMQ**: Procesamiento en segundo plano (`QueuesService` + `NotificationsProcessor`) para correos y notificaciones push con backoff exponencial.
   - ✅ **Búsqueda Avanzada e Índices**: Índices compuestos optimizados en MongoDB (`ProductSchema` y `OrderSchema`) y ordenamiento dinámico (`sortBy`, `sortOrder`).
   - ✅ **Dashboard Analytics**: Módulo `/analytics` con Aggregation Pipelines de MongoDB (KPIs generales, evolución de ventas diarias y top productos más vendidos).
-  - ✅ **Multi-entorno**: Carga dinámica de `.env.development`, `.env.staging` y `.env.production` con sus respectivas plantillas documentadas.
+  - ✅ **Hardening Pre-Producción & Soporte Móvil**: `POST /users` cerrado a `ADMIN` + `ParseMongoIdPipe`, endpoints `POST/DELETE /users/fcm-token` y `DELETE /users/me` (compliance Play Store), Firebase Admin por env vars con limpieza de tokens expirados, retorno móvil MercadoPago `deliverypro://` anti *open-redirect* + `GET /.well-known/assetlinks.json`, `EventsGateway` con CORS `ALLOWED_ORIGINS` + `RedisIoAdapter`, `enableShutdownHooks()`, `trust proxy`, HTTPS forzado en producción, `Joi` estricto y `GET /health/ready` (**20 suites / 211 tests unitarios + 7 E2E pasando**).
 
 - ✅ **Frontend Fase 0 (Arquitectura Base, Design System `ui-ux-pro-max` y Core HTTP)**:
   - ✅ **Setup React 18 + TypeScript + Vite**: Configuración estricta con alias `@/*` y variables de entorno.
@@ -155,7 +155,7 @@ Las siguientes fases centrales ya están implementadas y probadas (con Tests Uni
 
 - 🚧 **Mobile Fases M0–M6 Consolidado (`delivery-mobile/` — React Native + Expo SDK 58: Cliente + Repartidor + Admin Operativo)**: arquitectura Expo Router con grupos `(auth)`, `(client)`, `(delivery)` y rutas raíz `/admin`, `/checkout`, `/addresses`, `/payments/[status]` y `/oauth-callback`; tokens cifrados en `expo-secure-store` + Axios Silent Refresh Queue; Google OAuth 2.0 en Web y Expo Go mediante puente seguro `GET /api/v1/auth/oauth/bridge` + cuentas vinculadas en Perfil; catálogo compacto en **grilla de 2 columnas** con badges translúcidos, filtro/ordenamiento, reseñas verificadas y **Agotado en escala de grises**; carrito optimista hidratado desde el primer ítem + cupones + descuento Rider `-10%`; direcciones con GPS; Checkout Dual (MercadoPago + Efectivo Contraentrega con calculadora de vueltas); Mis Pedidos con navegación corregida + Tracking Socket.io en vivo + calificaciones; Portal Repartidor completo; y **Panel Admin Móvil (`/admin`)** con confirmación rápida de pedidos a repartidores, CRUD de productos/categorías/cupones y usuarios/solicitudes Rider (dejando Analytics en Web). **6 suites / 19 tests pasando en Jest** y `tsc --noEmit` 0 errores; listo para avanzar hacia **M7 (Compliance Play Store)** y **M8 (`.aab`)** (ver [roadmap mobile delivery.md](docs/roadmap%20mobile%20delivery.md)).
 
-*Siguiente paso: Ajustes finos en `delivery-mobile/` → Frontend Fase 9 + Mobile M7 → Infraestructura Cloud AWS (ECS Fargate), Kubernetes y lanzamiento en Google Play Store (M8).*
+*Siguiente paso: **Fase 7 — Infraestructura Cloud AWS (ECS Fargate + CI/CD)** → Frontend Fase 9 + Mobile M7/M8 (lanzamiento en Google Play Store).*
 
 ---
 

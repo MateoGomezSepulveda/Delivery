@@ -44,9 +44,49 @@ import * as Joi from 'joi';
           .valid('development', 'staging', 'production', 'test')
           .default('development'),
         MONGO_URI: Joi.string().required(),
-        JWT_SECRET: Joi.string().required(),
+        JWT_SECRET: Joi.when('NODE_ENV', {
+          is: 'production',
+          then: Joi.string().min(32).required(),
+          otherwise: Joi.string().required(),
+        }),
+        JWT_REFRESH_SECRET: Joi.when('NODE_ENV', {
+          is: 'production',
+          then: Joi.string().min(32).required(),
+          otherwise: Joi.string().optional().allow(''),
+        }),
+        JWT_ACCESS_EXPIRATION: Joi.string().default('1h'),
+        ALLOWED_ORIGINS: Joi.when('NODE_ENV', {
+          is: 'production',
+          then: Joi.string().min(1).required(),
+          otherwise: Joi.string().optional().allow(''),
+        }),
+        FRONTEND_URL: Joi.when('NODE_ENV', {
+          is: 'production',
+          then: Joi.string()
+            .uri({ scheme: ['https'] })
+            .required(),
+          otherwise: Joi.string().optional().allow(''),
+        }),
+        APP_URL: Joi.when('NODE_ENV', {
+          is: 'production',
+          then: Joi.string()
+            .uri({ scheme: ['https'] })
+            .required(),
+          otherwise: Joi.string().optional().allow(''),
+        }),
         REDIS_URL: Joi.string().default('redis://localhost:6379'),
         DELIVERY_FEE: Joi.number().min(0).default(5000),
+        HEALTH_MEMORY_HEAP_MB: Joi.number().min(128).default(300),
+        MOBILE_PAYMENT_RETURN_URL: Joi.string().default(
+          'deliverypro://payments',
+        ),
+        ANDROID_APP_PACKAGE: Joi.string().default('com.deliverypro.app'),
+        ANDROID_SHA256_CERT_FINGERPRINTS: Joi.string().optional().allow(''),
+        SOCKET_REDIS_ADAPTER_ENABLED: Joi.boolean().default(false),
+        FIREBASE_SERVICE_ACCOUNT_JSON: Joi.string().optional().allow(''),
+        FIREBASE_PROJECT_ID: Joi.string().optional().allow(''),
+        FIREBASE_CLIENT_EMAIL: Joi.string().optional().allow(''),
+        FIREBASE_PRIVATE_KEY: Joi.string().optional().allow(''),
       }),
     }),
     CacheModule.registerAsync({

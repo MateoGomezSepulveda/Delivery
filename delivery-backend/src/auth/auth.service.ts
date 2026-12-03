@@ -417,7 +417,7 @@ export class AuthService {
   async login(email: string, password: string) {
     const user = await this.userService.findByEmail(email);
 
-    if (!user) {
+    if (!user || user.isDeleted) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -909,7 +909,8 @@ export class AuthService {
     }
 
     const user = await this.userService.findOne(tokenDoc.user.toString());
-    if (!user) {
+    if (!user || user.isDeleted) {
+      await this.refreshTokenModel.deleteOne({ _id: tokenDoc._id });
       throw new UnauthorizedException('User no longer exists');
     }
 
@@ -950,7 +951,7 @@ export class AuthService {
     };
 
     const user = await this.userService.findByEmail(normalizedEmail);
-    if (!user) {
+    if (!user || user.isDeleted) {
       // Para evitar email enumeration attacks, retornamos éxito de todos modos
       return genericResponse;
     }

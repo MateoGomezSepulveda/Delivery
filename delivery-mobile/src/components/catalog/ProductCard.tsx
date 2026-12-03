@@ -67,7 +67,6 @@ export function ProductCard({
         {
           backgroundColor: isOut ? colors.surfaceMuted : colors.surface,
           borderColor: colors.border,
-          opacity: isOut ? 0.84 : 1,
         },
       ]}
     >
@@ -147,10 +146,13 @@ export function ProductCard({
                   styles.stockPill,
                   Platform.OS === 'web' &&
                     ({ backdropFilter: 'blur(6px)' } as object),
-                  { backgroundColor: 'rgba(71, 85, 105, 0.76)' },
+                  {
+                    backgroundColor: 'rgba(220, 38, 38, 0.88)',
+                    borderColor: 'rgba(254, 202, 202, 0.48)',
+                  },
                 ]}
               >
-                <XCircle size={10} color="#FFFFFF" strokeWidth={2.3} />
+                <XCircle size={10} color="#FFFFFF" strokeWidth={2.4} />
                 <Text style={styles.stockPillText}>Agotado</Text>
               </View>
             ) : stockState.isLowStock ? (
@@ -222,8 +224,8 @@ export function ProductCard({
             styles.addBtn,
             isOut
               ? {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.borderStrong,
+                  backgroundColor: colors.dangerSoft,
+                  borderColor: colors.dangerBorder,
                   borderWidth: 1,
                 }
               : {
@@ -235,9 +237,12 @@ export function ProductCard({
           {isAdding ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : isOut ? (
-            <Text style={[styles.addBtnText, { color: colors.textMuted }]}>
-              Agotado
-            </Text>
+            <>
+              <XCircle size={13} color={colors.danger} strokeWidth={2.3} />
+              <Text style={[styles.addBtnText, { color: colors.danger }]}>
+                Agotado
+              </Text>
+            </>
           ) : (
             <>
               <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />

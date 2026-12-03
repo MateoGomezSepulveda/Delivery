@@ -876,7 +876,8 @@ describe('AuthService', () => {
 
     it('debe aceptar idToken de Google emitido para GOOGLE_ANDROID_CLIENT_ID (multi-audience móvil)', async () => {
       mockConfigService.get.mockImplementation((key: string) => {
-        if (key === 'GOOGLE_CLIENT_ID') return 'web-client-id.apps.googleusercontent.com';
+        if (key === 'GOOGLE_CLIENT_ID')
+          return 'web-client-id.apps.googleusercontent.com';
         if (key === 'GOOGLE_ANDROID_CLIENT_ID')
           return 'android-client-id.apps.googleusercontent.com';
         return undefined;
@@ -918,7 +919,8 @@ describe('AuthService', () => {
 
     it('debe rechazar idToken de Google cuya audiencia no coincide con ningún Client ID configurado', async () => {
       mockConfigService.get.mockImplementation((key: string) => {
-        if (key === 'GOOGLE_CLIENT_ID') return 'web-client-id.apps.googleusercontent.com';
+        if (key === 'GOOGLE_CLIENT_ID')
+          return 'web-client-id.apps.googleusercontent.com';
         if (key === 'GOOGLE_ANDROID_CLIENT_ID')
           return 'android-client-id.apps.googleusercontent.com';
         return undefined;

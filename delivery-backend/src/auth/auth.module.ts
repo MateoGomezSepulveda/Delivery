@@ -37,7 +37,10 @@ import {
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.get<string>('JWT_SECRET'),
-        signOptions: { expiresIn: '1h' },
+        signOptions: {
+          expiresIn: (config.get<string>('JWT_ACCESS_EXPIRATION') ||
+            '1h') as any,
+        },
       }),
     }),
   ],

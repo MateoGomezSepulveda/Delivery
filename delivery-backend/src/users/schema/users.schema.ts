@@ -69,6 +69,28 @@ export class User {
   })
   @Prop({ type: Boolean, default: false })
   isPhoneVerified: boolean;
+
+  @ApiProperty({
+    description:
+      'Indica si la cuenta fue eliminada y anonimizada por el usuario',
+    default: false,
+  })
+  @Prop({ type: Boolean, default: false, index: true })
+  isDeleted?: boolean;
+
+  @ApiProperty({
+    description: 'Fecha de eliminación de la cuenta',
+    required: false,
+  })
+  @Prop({ type: Date, default: null })
+  deletedAt?: Date | null;
+
+  @ApiProperty({
+    description: 'Motivo opcional proporcionado al eliminar la cuenta',
+    required: false,
+  })
+  @Prop({ type: String, default: null })
+  deletionReason?: string | null;
 }
 
 export type UserDocument = HydratedDocument<User>;

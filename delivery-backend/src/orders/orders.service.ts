@@ -552,7 +552,11 @@ export class OrdersService {
     return savedOrder;
   }
 
-  async payOrder(orderId: string, userId: string) {
+  async payOrder(
+    orderId: string,
+    userId: string,
+    options?: { platform?: 'web' | 'mobile'; returnUrl?: string },
+  ) {
     const order = await this.findOne(orderId, { userId, role: 'USER' });
 
     if (order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY) {
@@ -570,10 +574,10 @@ export class OrdersService {
       );
     }
 
-    const paymentUrl = await this.paymentsService.createPreference(
-      order,
-      orderId,
-    );
+    const paymentUrl =
+      options?.platform || options?.returnUrl
+        ? await this.paymentsService.createPreference(order, orderId, options)
+        : await this.paymentsService.createPreference(order, orderId);
 
     order.paymentUrl = paymentUrl;
     await order.save();

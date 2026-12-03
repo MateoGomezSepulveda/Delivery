@@ -15,14 +15,15 @@ export class AuditLogInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest();
     const { method, url, ip } = request;
-    const userId = request.user?._id ?? 'anónimo';
+    const safePath = request.path || String(url ?? '').split('?')[0];
+    const userId = request.user?.userId ?? request.user?._id ?? 'anónimo';
     const now = Date.now();
 
     return next.handle().pipe(
       tap(() => {
         const ms = Date.now() - now;
         this.logger.log(
-          `[${method}] ${url} | usuario: ${userId} | IP: ${ip} | ${ms}ms`,
+          `[${method}] ${safePath} | usuario: ${userId} | IP: ${ip} | ${ms}ms`,
         );
       }),
     );

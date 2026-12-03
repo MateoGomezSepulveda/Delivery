@@ -659,9 +659,9 @@ describe('OrdersService', () => {
         .mockResolvedValueOnce(cashOrder);
       mockOrderModel.findById.mockReturnValueOnce(chain);
 
-      await expect(
-        service.payOrder(mockOrderId, mockUserId),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.payOrder(mockOrderId, mockUserId)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });

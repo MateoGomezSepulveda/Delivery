@@ -8,12 +8,14 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
+import { createCorsOriginValidator } from '../../common/utils/cors.util';
 
 export const RIDERS_AVAILABLE_ROOM = 'riders_available';
 
 @WebSocketGateway({
   cors: {
-    origin: '*', // En producción debes cambiarlo a tu dominio del frontend
+    origin: createCorsOriginValidator(),
+    credentials: true,
   },
 })
 export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
@@ -29,19 +31,9 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   async handleConnection(client: Socket) {
     try {
-      this.logger.log(
-        `Handshake query: ${JSON.stringify(client.handshake.query)}`,
-      );
-      this.logger.log(
-        `Handshake headers: ${JSON.stringify(client.handshake.headers)}`,
-      );
-      this.logger.log(
-        `Handshake auth: ${JSON.stringify(client.handshake.auth)}`,
-      );
-
       // Navegador: el token llega en handshake.auth (los navegadores no pueden
       // enviar headers personalizados por WebSocket). Se mantiene `headers.token`
-      // para clientes como Postman.
+      // para clientes como Postman. Nunca loguear headers/auth para evitar fuga de JWT.
       const rawToken = (client.handshake.headers?.token ||
         client.handshake.auth?.token ||
         client.handshake.query?.token) as string | undefined;
@@ -66,9 +58,13 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
         );
       }
 
-      this.logger.log(`Cliente conectado exitosamente: ${userId}`);
+      this.logger.log(
+        `Cliente WebSocket autenticado: userId=${userId} role=${payload.role ?? 'UNKNOWN'} socket=${client.id}`,
+      );
     } catch (error) {
-      this.logger.warn(`Conexión rechazada: ${error.message}`);
+      this.logger.warn(
+        `Conexión WebSocket rechazada (socket=${client.id}): ${(error as Error).message}`,
+      );
       client.disconnect();
     }
   }

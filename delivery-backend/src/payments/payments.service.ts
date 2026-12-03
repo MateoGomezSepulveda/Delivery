@@ -13,6 +13,15 @@ import { Order, OrderDocument } from '../orders/schemas/order.schema';
 import { OrderStatus } from '../orders/order-status.enum';
 import { PaymentStatus } from '../orders/payment-method.enum';
 import { EventsGateway } from '../events/events/events.gateway';
+import {
+  isAllowedMobileReturnUrl,
+  isCustomMobileScheme,
+} from './payment-return.util';
+
+export interface CreatePreferenceOptions {
+  platform?: 'web' | 'mobile';
+  returnUrl?: string;
+}
 
 const POST_PAYMENT_STATUSES: OrderStatus[] = [
   OrderStatus.CONFIRMED,
@@ -60,7 +69,11 @@ export class PaymentsService {
     }
   }
 
-  async createPreference(order: Order, orderId: string): Promise<string> {
+  async createPreference(
+    order: Order,
+    orderId: string,
+    options?: CreatePreferenceOptions,
+  ): Promise<string> {
     if (!this.client) {
       throw new InternalServerErrorException('MercadoPago is not configured');
     }
@@ -120,10 +133,38 @@ export class PaymentsService {
         this.configService.get<string>('MERCADOPAGO_WEBHOOK_URL') || appUrl
       ).replace(/\/+$/, '');
 
+      const returnQuery = new URLSearchParams();
+      const allowedOrigins = (
+        this.configService.get<string>('ALLOWED_ORIGINS') || ''
+      )
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      const frontendUrl = this.configService.get<string>('FRONTEND_URL');
+      if (frontendUrl) allowedOrigins.push(frontendUrl);
+
+      const safeReturnUrl =
+        options?.returnUrl &&
+        isAllowedMobileReturnUrl(options.returnUrl, allowedOrigins)
+          ? options.returnUrl.trim()
+          : undefined;
+      const isMobileReturn =
+        options?.platform === 'mobile' || isCustomMobileScheme(safeReturnUrl);
+
+      if (isMobileReturn) {
+        returnQuery.set('platform', 'mobile');
+      }
+      if (safeReturnUrl) {
+        returnQuery.set('returnUrl', safeReturnUrl);
+      }
+      const backUrlSuffix = returnQuery.toString()
+        ? `?${returnQuery.toString()}`
+        : '';
+
       const backUrls = {
-        success: `${appUrl}/api/v1/payments/success`,
-        failure: `${appUrl}/api/v1/payments/failure`,
-        pending: `${appUrl}/api/v1/payments/pending`,
+        success: `${appUrl}/api/v1/payments/success${backUrlSuffix}`,
+        failure: `${appUrl}/api/v1/payments/failure${backUrlSuffix}`,
+        pending: `${appUrl}/api/v1/payments/pending${backUrlSuffix}`,
       };
 
       const body: Record<string, any> = {

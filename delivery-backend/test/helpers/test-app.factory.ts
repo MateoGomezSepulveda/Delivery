@@ -22,7 +22,9 @@ export class TestAppFactory {
     // El TransformInterceptor está en main.ts, debemos replicarlo aquí
     app.useGlobalInterceptors(new TransformInterceptor());
 
-    app.setGlobalPrefix('api/v1');
+    app.setGlobalPrefix('api/v1', {
+      exclude: ['.well-known/assetlinks.json'],
+    });
     await app.init();
     return app;
   }

@@ -13,10 +13,7 @@ import {
 } from './schemas/delivery-profile.schema';
 import { Order } from 'src/orders/schemas/order.schema';
 import { OrderStatus } from 'src/orders/order-status.enum';
-import {
-  PaymentMethod,
-  PaymentStatus,
-} from 'src/orders/payment-method.enum';
+import { PaymentMethod, PaymentStatus } from 'src/orders/payment-method.enum';
 import { EventsGateway } from 'src/events/events/events.gateway';
 import { UsersService } from 'src/users/users.service';
 import { Role } from 'src/auth/roles.enum';

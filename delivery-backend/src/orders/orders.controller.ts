@@ -18,6 +18,7 @@ import { Public } from 'src/auth/public.decorator';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { VerifyOrderPaymentDto } from './dto/verify-order-payment.dto';
+import { PayOrderDto } from './dto/pay-order.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { OrderPaginationDto } from './dto/order-pagination.dto';
 import { ParseMongoIdPipe } from 'src/common/pipes/parse-mongo-id.pipe';
@@ -106,9 +107,16 @@ export class OrdersController {
   }
 
   @Post(':id/pay')
-  @ApiOperation({ summary: 'Generar URL de pago para una orden' })
-  payOrder(@Param('id', ParseMongoIdPipe) id: string, @Req() req) {
-    return this.ordersService.payOrder(id, req.user.userId);
+  @ApiOperation({
+    summary:
+      'Generar URL de pago para una orden (soporta retorno Web y deep link móvil)',
+  })
+  payOrder(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Req() req,
+    @Body() body?: PayOrderDto,
+  ) {
+    return this.ordersService.payOrder(id, req.user.userId, body);
   }
 
   @Post(':id/verify-payment')

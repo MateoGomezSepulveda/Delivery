@@ -9,6 +9,7 @@ import {
   Tag,
   Trash2,
   X,
+  XCircle,
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
@@ -443,14 +444,20 @@ export function ProductDetailModal({
                     ? 'Producto Agotado'
                     : `Agregar · ${formatCurrency(product.price * quantity)}`
                 }
+                variant={stockState.isOutOfStock ? 'danger' : 'primary'}
                 size="lg"
                 fullWidth
                 disabled={stockState.isOutOfStock}
                 loading={isAdding}
+                style={
+                  stockState.isOutOfStock ? { opacity: 0.88 } : undefined
+                }
                 leftIcon={
-                  !stockState.isOutOfStock ? (
+                  stockState.isOutOfStock ? (
+                    <XCircle size={18} color="#FFFFFF" strokeWidth={2.2} />
+                  ) : (
                     <ShoppingBag size={18} color="#FFFFFF" strokeWidth={2.2} />
-                  ) : undefined
+                  )
                 }
                 onPress={() => onAddToCart(product, quantity)}
               />

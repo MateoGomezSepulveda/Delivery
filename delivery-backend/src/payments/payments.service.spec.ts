@@ -171,6 +171,40 @@ describe('PaymentsService', () => {
         service.createPreference(sampleOrder, 'order-123'),
       ).rejects.toThrow(InternalServerErrorException);
     });
+
+    it('agrega parámetros de retorno móvil (platform=mobile y returnUrl autorizada) en back_urls', async () => {
+      mockPreferenceCreate.mockResolvedValueOnce({
+        sandbox_init_point:
+          'https://sandbox.mercadopago.com.co/checkout/v1/redirect?id=5',
+      });
+
+      await service.createPreference(sampleOrder, 'order-mobile-1', {
+        platform: 'mobile',
+        returnUrl: 'deliverypro://payments',
+      });
+
+      const sentBody = mockPreferenceCreate.mock.calls[0][0].body;
+      expect(sentBody.back_urls.success).toContain('platform=mobile');
+      expect(sentBody.back_urls.success).toContain(
+        encodeURIComponent('deliverypro://payments'),
+      );
+    });
+
+    it('ignora returnUrl maliciosa no autorizada en createPreference (anti open-redirect)', async () => {
+      mockPreferenceCreate.mockResolvedValueOnce({
+        sandbox_init_point:
+          'https://sandbox.mercadopago.com.co/checkout/v1/redirect?id=6',
+      });
+
+      await service.createPreference(sampleOrder, 'order-mobile-2', {
+        platform: 'mobile',
+        returnUrl: 'https://evil.example.com/phish',
+      });
+
+      const sentBody = mockPreferenceCreate.mock.calls[0][0].body;
+      expect(sentBody.back_urls.success).toContain('platform=mobile');
+      expect(sentBody.back_urls.success).not.toContain('evil.example.com');
+    });
   });
 
   describe('verifyPayment', () => {
@@ -216,9 +250,9 @@ describe('PaymentsService', () => {
         external_reference: 'otra-orden',
       });
 
-      await expect(
-        service.verifyPayment('777888', 'mi-orden'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.verifyPayment('777888', 'mi-orden')).rejects.toThrow(
+        BadRequestException,
+      );
       expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
     });
 

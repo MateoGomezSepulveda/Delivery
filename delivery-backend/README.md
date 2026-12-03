@@ -66,11 +66,13 @@ src/
 
 ## 📡 Módulos y Endpoints de la API
 
-### 💉 Observabilidad (`/health`)
+### 💉 Observabilidad & App Links (`/health`, `/.well-known`)
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/health` | Pública | Estado del servidor: MongoDB y memoria heap |
-| `GET` | `/api/docs` | Pública | Documentación interactiva Swagger UI |
+| `GET` | `/api/v1/health` | Pública | Liveness check del servidor: MongoDB y memoria heap (techo configurable `HEALTH_MEMORY_HEAP_MB`, default `300MB`) |
+| `GET` | `/api/v1/health/ready` | Pública | Readiness check completo: MongoDB, Redis Cache y memoria heap |
+| `GET` | `/.well-known/assetlinks.json` | Pública | Android Digital Asset Links (JSON crudo sin prefijo `api/v1`) para verificación de App Links en producción |
+| `GET` | `/api/docs` | Pública | Documentación interactiva Swagger UI (solo desarrollo/staging) |
 
 ### 🔑 Autenticación (`/auth`)
 | Método | Endpoint | Protección | Descripción |
@@ -93,11 +95,15 @@ src/
 ### 👤 Usuarios (`/users`)
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/users` | Pública | Registro de nuevos usuarios |
-| `GET` | `/users` | JWT + Admin | Obtener lista completa de usuarios |
-| `GET` | `/users/:id` | JWT | Obtener detalles de un usuario |
-| `PATCH` | `/users/:id` | JWT | Actualizar datos del usuario (`name`, `email`, `phone`, `password`, `avatarUrl`) |
-| `DELETE` | `/users/:id` | JWT + Admin | Eliminar un usuario |
+| `POST` | `/users` | JWT + Admin | Crear usuario directamente desde administración (registro público exclusivo vía `POST /auth/register`) |
+| `GET` | `/users` | JWT + Admin | Obtener lista completa de usuarios activos (excluye cuentas eliminadas) |
+| `POST` | `/users/fcm-token` | JWT | Registrar token de dispositivo Firebase Cloud Messaging (deduplicado entre cuentas) |
+| `DELETE` | `/users/fcm-token` | JWT | Eliminar token FCM del perfil al cerrar sesión en un dispositivo |
+| `DELETE` | `/users/me` | JWT | Eliminación y anonimización segura de cuenta propia (compliance Play Store; bloquea si hay pedidos activos en curso) |
+| `GET` | `/users/:id` | JWT | Obtener detalles de un usuario (Admin o dueño, con `ParseMongoIdPipe`) |
+| `PATCH` | `/users/:id` | JWT | Actualizar datos del usuario (`name`, `email`, `phone`, `password`, `avatarUrl`, con `ParseMongoIdPipe`) |
+| `DELETE` | `/users/:id` | JWT + Admin | Eliminar un usuario (limpia tokens y avatar en S3, con `ParseMongoIdPipe`) |
+| `PATCH` | `/users/:id/role` | JWT + Admin | Cambiar el rol de un usuario (`CLIENT`, `DELIVERY`, `ADMIN`) |
 
 ### 🏷️ Categorías (`/categories`)
 | Método | Endpoint | Protección | Descripción |
@@ -133,7 +139,7 @@ src/
 | `GET` | `/orders/rider-discount-quota` | JWT | Consultar el cupo mensual restante del beneficio `-10%` para repartidores |
 | `GET` | `/orders/me` | JWT | Historial de pedidos del cliente (paginado, con filtros) |
 | `GET` | `/orders/:id` | JWT | Ver detalle de un pedido (dueño o Admin) |
-| `POST` | `/orders/:id/pay` | JWT | Generar URL de MercadoPago Checkout Pro (bloqueado para órdenes `CASH_ON_DELIVERY`) |
+| `POST` | `/orders/:id/pay` | JWT | Generar URL de MercadoPago Checkout Pro (soporta `{ platform: 'mobile', returnUrl }` opcional; bloqueado para `CASH_ON_DELIVERY`) |
 | `POST` | `/orders/:id/verify-payment` | JWT | Verificar el estado real de un pago de MercadoPago (`paymentId`) con validación anti-fraude de `external_reference` e idempotencia |
 | `PATCH` | `/orders/:id/cancel` | JWT | Cancelar un pedido propio (solo en estado `PENDING`, restaurando stock y cupón) |
 | `GET` | `/orders` | JWT + Admin | Ver todos los pedidos (paginado, con filtros) |
@@ -143,9 +149,9 @@ src/
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/payments/webhook` | Pública | Webhook de MercadoPago (soporta Webhooks v2 `body.data.id` e IPN `query`), verifica contra API real, aplica idempotencia y emite actualización por WebSocket |
-| `GET` | `/payments/success` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/success` |
-| `GET` | `/payments/failure` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/failure` |
-| `GET` | `/payments/pending` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/pending` |
+| `GET` | `/payments/success` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/success` o deep link móvil autorizado (`deliverypro://payments/success`, con opción `?bridge=html` + CSP `nonce`) |
+| `GET` | `/payments/failure` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/failure` o deep link móvil autorizado (`deliverypro://payments/failure`) |
+| `GET` | `/payments/pending` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/pending` o deep link móvil autorizado (`deliverypro://payments/pending`) |
 
 ### ⭐ Reseñas (`/reviews`)
 | Método | Endpoint | Protección | Descripción |
@@ -267,13 +273,13 @@ docker compose up -d --build api
   - ✅ **Events**: Integración de WebSockets (`socket.io`) para emitir cambios de estado (`order_status_updated`), ubicación del repartidor (`delivery_location_updated`) y alertas en vivo de pedidos disponibles (`new_available_order` / `order_taken` en sala `riders_available`, consumidas en tiempo real por el Rider Portal en `DeliveryLayout`).
   - ✅ **Reviews**: Reseñas con validación de pedido `DELIVERED`, verificación de que el producto pertenece a la orden, índice único `{ user, product, order }` y moderación por Admin.
   - ✅ **Coupons**: CRUD de cupones (Admin) y endpoint `apply` con validación de expiración, límite de usos, uso único por usuario, monto mínimo y tope de descuento.
-  - ✅ **CI**: Specs de todos los módulos con mocks completos; **19 suites / 183 tests unitarios** (incluyendo `payments.service.spec.ts`) + E2E pasando y `nest build` verificado.
+  - ✅ **CI**: Specs de todos los módulos con mocks completos; **20 suites / 211 tests unitarios** + **7 tests E2E** pasando y `nest build` verificado.
 
-- ✅ **Fase 6 (Rendimiento y Escala)**:
-  - ✅ **Cache con Redis**: `@nestjs/cache-manager` + `@keyv/redis` en Categorías (TTL 1h) y Productos (TTL 10min).
-  - ✅ **Colas con BullMQ**: `QueuesModule` (`QueuesService` + `NotificationsProcessor`) para envío asíncrono de emails y push notifications con 3 reintentos exponenciales.
+- ✅ **Fase 6 (Rendimiento y Escala) + Cierre Técnico Pre-Producción**:
+  - ✅ **Cache con Redis**: `@nestjs/cache-manager` + `@keyv/redis` aplicado en Categorías (1h) y Productos (10min).
+  - ✅ **Colas con BullMQ**: `QueuesService` (`NotificationsProcessor`) para envío asíncrono de emails y push notifications con 3 reintentos exponenciales.
   - ✅ **Búsqueda Avanzada e Índices**: Índices compuestos en `ProductSchema` y `OrderSchema` + ordenamiento dinámico (`sortBy`, `sortOrder`).
   - ✅ **Dashboard Analytics**: Endpoints de KPIs, ventas diarias y top productos mediante Aggregation Pipelines de MongoDB.
-  - ✅ **Multi-entorno**: Soporte para `.env.development`, `.env.staging` y `.env.production`.
+  - ✅ **Multi-entorno & Hardening Pre-Producción**: `.env.development`/`.staging`/`.production` con validación `Joi` estricta en producción, `POST /users` restringido a `ADMIN`, `POST/DELETE /users/fcm-token`, `DELETE /users/me` (compliance Google Play), `NotificationsService` listo para Firebase Admin por env vars con depuración de tokens inválidos, retorno móvil `deliverypro://` + `/.well-known/assetlinks.json`, `EventsGateway` con CORS `ALLOWED_ORIGINS` + logs limpios + `RedisIoAdapter`, `enableShutdownHooks()`, `trust proxy`, redirección `HTTP → HTTPS` en producción y `GET /health/ready`.
 
-*Siguiente paso: Ajustes de integración móvil (`delivery-mobile/` en Expo SDK 58 sobre puerto `8082`, ya conectado por REST y Socket.io) → Fase 7 — Deploy a Producción con AWS (ECS Fargate).*
+*Siguiente paso: **Fase 7 — Deploy a Producción con AWS (ECS Fargate) + CI/CD**.*
