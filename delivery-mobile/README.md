@@ -46,3 +46,16 @@ npm run typecheck
 # Suite de pruebas unitarias (Jest — 6 suites / 19 tests)
 npm test
 ```
+
+---
+
+## 🚀 Roadmap de Despliegue a Producción en Google Play Store (Fases M7 y M8)
+
+Con el **Backend HTTPS ya operativo en AWS (`https://api.deliveryproo.com`)** y el **CDN de imágenes en `https://cdn.deliveryproo.com`**, la ruta oficial de lanzamiento comercial de `delivery-mobile/` (ver detalles completos en [roadmap mobile delivery.md](../docs/roadmap%20mobile%20delivery.md)) comprende:
+
+- **Fase M7 (QA + Compliance Play Store):** suites Jest/RNTL + flujos E2E `Maestro`, banner offline (`NetInfo`), `Sentry`, eliminación de cuenta in-app (`DELETE /api/v1/users/me`) + URLs legales en **`https://deliveryproo.com/privacy`** y **`https://deliveryproo.com/delete-account`**, verificación **+18** / auditoría de catálogo tabaco-alcohol y video demostrativo de `ACCESS_BACKGROUND_LOCATION`.
+- **Fase M8 (`M8.1`–`M8.6` — Compilación `.aab` y Lanzamiento):**
+  1. Fijar en `eas.json` (`production`) `EXPO_PUBLIC_API_URL=https://api.deliveryproo.com/api/v1`, `EXPO_PUBLIC_WS_URL=https://api.deliveryproo.com` y `EXPO_PUBLIC_OAUTH_BRIDGE_URL=https://api.deliveryproo.com/api/v1/auth/oauth/bridge` (desactivando accesos `__DEV__`).
+  2. Conectar `google-services.json` + `FIREBASE_SERVICE_ACCOUNT_JSON` (Secrets Manager), registrar `SHA-1` en Google Cloud Console y cargar `SHA-256` en `ANDROID_SHA256_CERT_FINGERPRINTS` en ECS para `https://api.deliveryproo.com/.well-known/assetlinks.json`.
+  3. Compilar con **EAS Build** (`preview` `.apk` para smoke test físico → `production` `.aab` firmado con Play App Signing).
+  4. Completar **Google Play Console** (USD 25, Data Safety, ficha gráfica, Prueba Interna → **Prueba Cerrada de 12 testers × 14 días** → Producción `v1.0.0`) y **EAS Update (OTA)** para actualizaciones instantáneas.

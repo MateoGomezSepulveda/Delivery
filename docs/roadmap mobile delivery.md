@@ -290,7 +290,7 @@ flowchart LR
 |---|-------|-----------------|
 | 1 | **Tests Unitarios (`Jest` + `RNTL`) y E2E (`Maestro`)** | Cubrir stores, `axios.client.ts` (Silent Refresh sobre SecureStore), formularios de checkout/auth y flujos críticos en **Maestro** (Cliente crea pedido → Repartidor acepta y entrega → Cliente califica). |
 | 2 | **Offline UX, Sentry y Seguridad de Llaves** | Integrar `@react-native-community/netinfo` (banner sin conexión + reintento), **Sentry React Native** para crashes en producción, restricción de **Google Maps API Key** por paquete Android + huella SHA-1 y ofuscación ProGuard/R8 en release. |
-| 3 | **Compliance Obligatorio Google Play (Acciones Críticas)** | **1)** Publicar **Política de Privacidad** en URL HTTPS pública.<br>**2)** Implementar flujo de **Eliminación de Cuenta y Datos** dentro de `profile.tsx` **y en una URL web pública** (requisito obligatorio de Play Store).<br>**3)** **Age-Gating +18 y Política de Tabaco/Alcohol:** Google Play permite venta/delivery de **alcohol** con verificación de edad +18 y clasificación IARC adecuada, pero **prohíbe/restringe la venta de cigarrillos y tabaco dentro de apps de Play Store**; auditar y filtrar/desactivar categoría de cigarrillos en la app Play Store.<br>**4)** Preparar formulario Data Safety y **video demostrativo en YouTube (no listado)** mostrando por qué el rol Repartidor usa `ACCESS_BACKGROUND_LOCATION`. |
+| 3 | **Compliance Obligatorio Google Play (Acciones Críticas)** | **1)** Publicar **Política de Privacidad** en URL HTTPS pública (**`https://deliveryproo.com/privacy`**, desplegada en `FE Fase 10`).<br>**2)** Implementar flujo de **Eliminación de Cuenta y Datos** dentro de `profile.tsx` **y en la URL web pública `https://deliveryproo.com/delete-account`** conectada a `DELETE /api/v1/users/me` (requisito obligatorio de Play Store).<br>**3)** **Age-Gating +18 y Política de Tabaco/Alcohol:** Google Play permite venta/delivery de **alcohol** con verificación de edad +18 y clasificación IARC adecuada, pero **prohíbe/restringe la venta de cigarrillos y tabaco dentro de apps de Play Store**; auditar y filtrar/desactivar categoría de cigarrillos en la app Play Store.<br>**4)** Preparar formulario Data Safety y **video demostrativo en YouTube (no listado)** mostrando por qué el rol Repartidor usa `ACCESS_BACKGROUND_LOCATION`. |
 | 4 | **Validación Integral Backend en Postman** | Revalidar en **Postman** los endpoints nuevos/ajustados para móvil (`POST /auth/google` con audience Android, `POST/DELETE /users/fcm-token`, retorno MercadoPago móvil y flujo de eliminación de cuenta). |
 
 ### ✅ Checklist Fase M7
@@ -301,25 +301,30 @@ flowchart LR
 
 ---
 
-## 🚀 FASE M8 — Build de Producción (`.aab`), Play Console y Lanzamiento (Post-AWS Fase 7)
-**Duración estimada:** 1 semana  
-**Prerrequisito:** tener el Backend desplegado en **AWS con HTTPS real** (Fase 7 del Proyecto).  
-**Objetivo:** compilar el bundle firmado de producción, superar los tracks de prueba de Google Play Console y lanzar la aplicación en la tienda.
+## 🚀 FASE M8 — Despliegue y Publicación Comercial en Google Play Store (`.aab`)
+**Duración estimada:** 1–2 semanas *(incluyendo los 14 días de Prueba Cerrada)*  
+**Prerrequisito principal:** Backend HTTPS activo en AWS (**`https://api.deliveryproo.com`** ✅ *EN VIVO*) + URLs legales HTTPS publicadas en Frontend Web (**`https://deliveryproo.com`** via `FE Fase 10`).  
+**Objetivo:** Configurar la app móvil con las URLs y firmas productivas de AWS/Firebase/Google, compilar el `.aab` firmado con **EAS Build**, validar el flujo completo en dispositivo físico, superar los tracks de prueba de **Google Play Console** y publicar **DeliveryPro** en producción con actualizaciones OTA vía **EAS Update**.
 
-### Tareas de la Fase M8
+### Tareas de la Fase M8 (Bloque a Bloque)
 
-| # | Tarea | Detalle Técnico |
-|---|-------|-----------------|
-| 1 | **Apuntar a Producción AWS + Android App Links** | Configurar `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_WS_URL` al dominio HTTPS oficial en AWS (`api.tudominio.com`), publicar `/.well-known/assetlinks.json` para enlaces directos (MercadoPago / OAuth) y subir el SHA-1 de **Play App Signing** a Firebase y Google Cloud Console. |
-| 2 | **Compilar `.aab` de Producción (`EAS Build`)** | Ejecutar `eas build --platform android --profile production` generando el **Android App Bundle (`.aab`)** firmado con keystore gestionado en EAS / Play App Signing. |
-| 3 | **Google Play Console: Prueba Interna → Cerrada → Producción** | Registrar cuenta de desarrollador (**USD 25** pago único), subir ficha gráfica (ícono 512×512, feature graphic 1024×500, capturas de teléfono), completar **Prueba Interna** y luego **Prueba Cerrada (mínimo 12 testers opt-in activos durante 14 días continuos** exigidos a cuentas personales nuevas) antes de solicitar acceso a **Producción**. |
-| 4 | **EAS Update (OTA) y Nota iOS** | Configurar canales `preview` / `production` con **EAS Update** para desplegar correcciones JS urgentes sin esperar revisión completa de tienda. *(Expansión futura a iOS: cuenta Apple Developer USD 99/año compilando en la nube con EAS Build sin requerir Mac propio para compilar).* |
+| # | Bloque / Tarea | Detalle Técnico |
+|---|----------------|-----------------|
+| 1 | **M8.1 Configuración Productiva en `eas.json` y `app.config.ts`** | Configurar los perfiles `development`, `preview` (`.apk` interno) y `production` (`.aab` Play Store) en `eas.json` fijando `EXPO_PUBLIC_API_URL=https://api.deliveryproo.com/api/v1`, `EXPO_PUBLIC_WS_URL=https://api.deliveryproo.com` y `EXPO_PUBLIC_OAUTH_BRIDGE_URL=https://api.deliveryproo.com/api/v1/auth/oauth/bridge` (reemplazando IP LAN `192.168.1.7` / túneles temporales). En `app.config.ts`: confirmar `package: "com.deliverypro.app"`, `version: "1.0.0"`, `android.versionCode: 1`, `intentFilters` con `autoVerify: true` hacia `api.deliveryproo.com` / `deliveryproo.com`, esquema `deliverypro://` y verificar que botones/helpers `__DEV__` (*Usar Admin*) queden inactivos en release. |
+| 2 | **M8.2 Credenciales Nativas de Producción (`FCM`, `Maps`, `SHA-1` y `SHA-256`)** | 1) Crear app Android `com.deliverypro.app` en Firebase Console, colocar `google-services.json` en `delivery-mobile/` y cargar `FIREBASE_SERVICE_ACCOUNT_JSON` en AWS Secrets Manager (`delivery/production/env`).<br>2) Registrar las huellas **`SHA-1`** (Keystore de EAS y **Play App Signing**) en Google Cloud Console (`GOOGLE_ANDROID_CLIENT_ID` y restricción de Google Maps SDK API Key).<br>3) Cargar la huella **`SHA-256`** de firma en la variable `ANDROID_SHA256_CERT_FINGERPRINTS` del servicio ECS para activar **`https://api.deliveryproo.com/.well-known/assetlinks.json`**. |
+| 3 | **M8.3 Compliance Google Play Store y URLs Legales en `https://deliveryproo.com`** | Enlazar **`https://deliveryproo.com/privacy`** y **`https://deliveryproo.com/delete-account`** (junto con el flujo in-app en `profile.tsx` conectado a `DELETE /api/v1/users/me`), completar cuestionario **Data Safety**, clasificación **IARC (+18)**, verificar restricción de tabaco/cigarrillos vs. venta de alcohol +18 en la build de tienda, y grabar **video demostrativo en YouTube (no listado)** justificando `ACCESS_BACKGROUND_LOCATION` (Foreground Service del repartidor). |
+| 4 | **M8.4 Compilación Cloud con EAS Build (`preview` `.apk` → `production` `.aab`)** | Autenticarse en Expo (`eas login`), compilar primero `eas build --platform android --profile preview` para ejecutar **smoke test end-to-end en teléfono físico** contra `https://api.deliveryproo.com` (Auth + Google OAuth, Catálogo CDN `cdn.deliveryproo.com`, MercadoPago + retorno `deliverypro://`, Push FCM con app cerrada, GPS Foreground Service), y luego compilar el paquete comercial `eas build --platform android --profile production` (`.aab` firmado con ProGuard/R8). |
+| 5 | **M8.5 Google Play Console: Prueba Interna → Cerrada (12 Testers × 14 Días) → Producción** | Registrar cuenta de desarrollador (**USD 25** pago único) + verificación de identidad, subir ficha gráfica (**ícono 512×512**, **feature graphic 1024×500**, capturas de Cliente y Repartidor), subir el `.aab` a **Prueba Interna**, promover a **Prueba Cerrada (mínimo 12 testers opt-in activos durante 14 días continuos** exigidos a cuentas personales nuevas), monitorear Android Vitals/Sentry y solicitar pase oficial a **Producción (`v1.0.0`)**. |
+| 6 | **M8.6 Actualizaciones OTA (`EAS Update`) y Automatización (`EAS Submit` + iOS futuro)** | Configurar `expo-updates` y canales `preview` / `production` en `eas.json` para publicar parches JS/UI instantáneos sin esperar revisión completa de Google Play, y automatizar cargas futuras con `eas submit --platform android`. *(Expansión futura a iOS: cuenta Apple Developer USD 99/año compilando en la nube con EAS Build sin requerir Mac propio).* |
 
 ### ✅ Checklist Fase M8
-- [ ] `.aab` de producción compilado y subido a Google Play Console con Play App Signing activo.
-- [ ] Android App Links (`/.well-known/assetlinks.json`) y SHA-1 de producción validados contra el backend en AWS.
-- [ ] Ficha de tienda, Data Safety, Prueba Interna y Prueba Cerrada (12 testers × 14 días) completadas rumbo a Producción.
-- [ ] `STATUS.md`, `README.md` y tablero de Notion actualizados con cierre oficial y commit final.
+- [x] **Prerrequisito Backend/AWS en vivo:** API HTTPS en `https://api.deliveryproo.com`, CDN en `https://cdn.deliveryproo.com`, `GET /.well-known/assetlinks.json`, `GET /api/v1/auth/oauth/bridge`, `POST/DELETE /api/v1/users/fcm-token`, `DELETE /api/v1/users/me` y retorno móvil `deliverypro://` activos en producción.
+- [ ] **M8.1** Variables productivas (`https://api.deliveryproo.com/...`) en `eas.json`, `app.config.ts` (`com.deliverypro.app`, `versionCode`, `autoVerify`) y cero helpers `__DEV__` en release.
+- [ ] **M8.2** `google-services.json`, `FIREBASE_SERVICE_ACCOUNT_JSON` en Secrets Manager, `SHA-1` en Google Cloud Console y `ANDROID_SHA256_CERT_FINGERPRINTS` en AWS ECS validado contra `/.well-known/assetlinks.json`.
+- [ ] **M8.3** URLs legales públicas (`https://deliveryproo.com/privacy` y `/delete-account`), Data Safety, clasificación +18/tabaco y video demostrativo `ACCESS_BACKGROUND_LOCATION`.
+- [ ] **M8.4** Smoke test físico con `.apk` (`preview`) contra producción + compilación `.aab` (`production`) con EAS Build.
+- [ ] **M8.5** Google Play Console: ficha de tienda, Prueba Interna, Prueba Cerrada (12 testers × 14 días) y lanzamiento oficial en Producción (`v1.0.0`).
+- [ ] **M8.6** Canal `production` de `EAS Update` (OTA) y flujo `eas submit` operativos.
 
 ---
 
@@ -328,16 +333,17 @@ flowchart LR
 | Fase | Módulo / Objetivo | Módulos del Backend Conectados | Duración Estimada |
 | :--- | :--- | :--- | :--- |
 | **FE Fase 9** | **Pulido Rápido Responsive Crítico Web** *(Puente previo en `delivery-frontend/`)* | `events`, `ui` (Admin tablas/gráficas, `ProfilePage`, `CartDrawer`) | 3-5 días |
-| **Mobile M0** | Setup Expo + Expo Router + NativeWind v4 + `expo-secure-store` | `health`, `auth` | 1 semana |
-| **Mobile M1** | Auth Nativo, Google/Facebook OAuth, Roles y Perfil S3 | `auth`, `users`, `uploads`, `delivery` | 1.5 semanas |
-| **Mobile M2** | Catálogo Nativo, Búsqueda, Filtros BottomSheet y Reseñas | `categories`, `products`, `reviews` | 1.5 semanas |
-| **Mobile M3** | Carrito Optimista, Direcciones `react-native-maps` y Cupones | `cart`, `addresses`, `coupons`, `orders` | 1.5 semanas |
+| **Mobile M0** | Setup Expo + Expo Router + Design System Nativo + `expo-secure-store` | `health`, `auth` | 1 semana |
+| **Mobile M1** | Auth Nativo, Google OAuth + Puente HTTPS, Roles y Perfil S3 | `auth`, `users`, `uploads`, `delivery` | 1.5 semanas |
+| **Mobile M2** | Catálogo Nativo 2 Columnas, Búsqueda, Agotado y Reseñas | `categories`, `products`, `reviews` | 1.5 semanas |
+| **Mobile M3** | Carrito Optimista Hidratado, Direcciones GPS y Cupones | `cart`, `addresses`, `coupons`, `orders` | 1.5 semanas |
 | **Mobile M4** | Checkout Dual (`CASH_ON_DELIVERY` + MercadoPago Custom Tabs) y Pedidos | `orders`, `payments`, `reviews` | 1.5 semanas |
-| **Mobile M5** | Tiempo Real (`Socket.io` + `AppState`), Tracking Mapa y Push FCM Nativo | `events`, `notifications`, `users` (`fcmTokens`) | 1.5 semanas |
-| **Mobile M6** | Modo Repartidor Nativo + **GPS en Segundo Plano (Foreground Service)** | `delivery`, `events` | 2 semanas |
+| **Mobile M5** | Tiempo Real (`Socket.io` + `AppState`), Tracking Vivo y Push FCM Nativo | `events`, `notifications`, `users` (`fcmTokens`) | 1.5 semanas |
+| **Mobile M6** | Modo Repartidor Nativo + **Panel Admin Móvil (`/admin`)** + **GPS en Segundo Plano** | `delivery`, `events`, `admin` | 2 semanas |
 | **Mobile M7** | QA (`Jest` + `Maestro`), Offline/Sentry y **Compliance Google Play** | `auth`, `users`, `products`, `orders` | 1.5 semanas |
-| **AWS + K8s** | **Backend Fase 7 (AWS ECS Fargate) + Web + Fase 8 (Kubernetes)** | Infraestructura Cloud Completa | 3-4 semanas |
-| **Mobile M8** | Build `.aab` (`EAS`), `assetlinks.json`, Testers Play Console y Lanzamiento | Producción HTTPS AWS + Google Play | 1 semana |
+| **BE Fase 7** | **Deploy Backend AWS (`https://api.deliveryproo.com` — ECS Fargate + ALB + CDN + CI/CD)** | Bloques 7.1–7.3 EN VIVO · Pendientes 7.4–7.5 | 2-3 semanas |
+| **FE Fase 10** | **Deploy Web AWS (`https://deliveryproo.com` & `www`: S3 + CloudFront + Route 53 + CI/CD)** | Panel Admin + Tienda Web + URLs legales Play Store | 1-2 días |
+| **Mobile M8** | **Build `.aab` (`EAS`), `assetlinks.json`, Testers Play Console (12 × 14 días) y Lanzamiento** | Producción HTTPS AWS + Google Play | 1-2 semanas |
 
 ---
 

@@ -835,7 +835,37 @@ npm install @nestjs/bullmq bullmq
 ---
 
 ## ☁️ FASE 7 — Deploy a Producción con AWS (ECS Fargate)
-**Duración:** 2-3 semanas
+**Duración:** 2-3 semanas  
+**Estado actual:** ✅ **COMPLETADA EN PRODUCCIÓN** — API en vivo en **`https://api.deliveryproo.com`**, CDN en **`https://cdn.deliveryproo.com`**, Auto Scaling (`1–4`), CloudWatch Alarmas + SNS, AWS SES solicitado + credenciales IAM SMTP, Google OAuth HTTPS, CI/CD (`.github/workflows/deploy.yml`) y validación integral en **Postman** + **21 suites / 236 unit tests + 7 E2E**.
+
+---
+
+### 🟢 Estado Real del Despliegue en AWS (`us-east-1` · Cuenta `210037055290` · Dominio `deliveryproo.com`)
+
+Arquitectura productiva optimizada en costos (`~USD 22–25/mes` inicial) desplegada, automatizada y verificada:
+
+#### ✅ Bloques 7.1, 7.2, 7.3, 7.4 y 7.5 — COMPLETADOS Y VERIFICADOS
+- **Route 53 & ACM SSL (`us-east-1`):** Dominio oficial **`deliveryproo.com`** registrado con Hosted Zone activa y certificado SSL Wildcard emitido para `deliveryproo.com` y `*.deliveryproo.com`.
+- **IAM Least-Privilege:** Usuario CLI `delivery-deployer` (con `AmazonEC2ContainerRegistryPowerUser` + `AmazonECS_FullAccess`), rol de ejecución `deliveryEcsExecutionRole` (`AmazonECSTaskExecutionRolePolicy` + política inline `ReadDeliveryProdSecret`) y rol de tarea `deliveryBackendTaskRole` (política inline `DeliveryS3BucketAccess` sobre `arn:aws:s3:::delivery-app-mateo-2026/*`, sin credenciales estáticas en ECS).
+- **Amazon ECR:** Repositorio privado `210037055290.dkr.ecr.us-east-1.amazonaws.com/delivery-backend` (`scanOnPush=true`, cifrado `AES256`, imágenes `v1.0.0`–`v1.0.2` y `latest`).
+- **Base de Datos, Caché, CDN y Secretos:**
+  - **MongoDB Atlas M0** activo (`deliveryapp.u8jrjaj.mongodb.net/delivery`, admin `mateos2090@gmail.com` sembrado automáticamente en el primer arranque).
+  - **Redis Cloud Free (`us-east-1`, BD `deliveryProo`)** conectado por `@keyv/redis` y BullMQ (`queues.module.ts` con soporte `username` + `tls` para `rediss:`). *(Nota: Redis Cloud Free bloquea la política en `volatile-lru`; al migrar a Redis pago/ElastiCache cambiar a `noeviction`).*
+  - **S3 + CloudFront CDN:** Bucket `delivery-app-mateo-2026` servido a través de la distribución `delivery-cdn` en **`https://cdn.deliveryproo.com`** (validado en vivo subiendo imagen desde Postman con IAM Task Role).
+  - **AWS Secrets Manager:** Secreto JSON consolidado `delivery/production/env` (13 claves productivas, `~USD 0.40/mes`).
+- **Red, ALB HTTPS y ECS Fargate EN VIVO:**
+  - **VPC `delivery-vpc`:** 2 subnets públicas multi-AZ (**0 NAT Gateways**, ahorrando `~USD 32/mes`).
+  - **Security Groups:** `delivery-alb-sg` (`80/443` desde `0.0.0.0/0`) y `delivery-ecs-sg` (`TCP 3000` únicamente desde `delivery-alb-sg`, salida habilitada).
+  - **ALB `delivery-alb` & Target Group `delivery-backend-tg`:** HTTPS `443` con certificado ACM, redirección `HTTP 80 → HTTPS 443` (`301`), Target Group IP en puerto `3000`, health check `/api/v1/health` y stickiness activo.
+  - **CloudWatch Logs & Alarmas + SNS:** Log group `/ecs/delivery-backend` (14 días), tema SNS `delivery-prod-alerts` confirmado en correo y 2 alarmas gratuitas activas (`delivery-ecs-high-cpu` con `CPUUtilization > 80%` y `delivery-backend-unhealthy` con `UnHealthyHostCount >= 1` por AppELB/TG).
+  - **ECS Cluster `delivery-cluster`, Service & Auto Scaling:** Task Definition `delivery-backend-task` (`256` CPU / `512` MB, `tsconfig.build.json` → `dist/main.js`), Service `delivery-backend-task-service-2jvedz4u` en estado `RUNNING` / `HEALTHY` con **Auto Scaling Target Tracking (`1–4` tasks al 70% CPU)** expuesto en **`https://api.deliveryproo.com`** vía Route 53 Alias `A`.
+- **AWS SES & OAuth HTTPS:** Identidad `deliveryproo.com` verificada en Route 53 con Easy DKIM, solicitud de salida de *Sandbox* enviada a AWS, credenciales SMTP de IAM creadas y guardadas *(sin cargos de Mail Manager)*, y dominios `https://deliveryproo.com`, `https://www.deliveryproo.com` y `https://api.deliveryproo.com/api/v1/auth/oauth/bridge` registrados en **Google Cloud Console**.
+- **CI/CD GitHub Actions (`.github/workflows/deploy.yml`) + Seguridad Git + Postman:** Pipeline automático `push master → Lint → Build → 236 Unit + 7 E2E → Docker Build & Push ECR (git SHA + latest) → Render Task Definition → ECS Zero-Downtime → Smoke Test /health/ready` con secretos `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` en GitHub; `delivery-backend/.env.production` retirado del seguimiento de Git (`git rm --cached`); endpoints validados en **Postman** contra `https://api.deliveryproo.com`.
+
+#### 📌 Recordatorios Operativos Diferidos (Post-Despliegue / Al Escalar)
+- Reemplazar las 5 claves SMTP en Secrets Manager (`delivery/production/env`) por las de **AWS SES** apenas AWS confirme por correo la salida del *Sandbox*.
+- Reemplazar `MERCADOPAGO_ACCESS_TOKEN` (`TEST-` → `APP_USR-`) al activar cobros reales, y cargar `FIREBASE_SERVICE_ACCOUNT_JSON` / `ANDROID_SHA256_CERT_FINGERPRINTS` en `Mobile M5/M8`.
+- Al escalar > 1 réplica o tráfico alto: activar `SOCKET_REDIS_ADAPTER_ENABLED=true`, migrar a Redis pago con `noeviction` y evaluar **AWS WAF**.
 
 ---
 
@@ -943,24 +973,25 @@ git push main → Lint → Tests → Build Docker → Push ECR → Deploy ECS �
 > **Para empezar barato:** Usa MongoDB Atlas (free tier o M10 ~$30) en vez de DocumentDB ($55), y un solo task ECS. Costo: ~$60/mes.
 
 ### ✅ Checklist Fase 7
-- [ ] ECR repository + Docker image publicada
-- [ ] VPC con subnets públicas/privadas
-- [ ] Security groups configurados
-- [ ] MongoDB (Atlas o DocumentDB) con acceso seguro
-- [ ] ElastiCache Redis
-- [ ] S3 bucket + CloudFront CDN
-- [ ] Secrets en Secrets Manager
-- [ ] ECS Fargate cluster + service (2 tasks)
-- [ ] ACM certificado SSL
-- [ ] ALB con HTTPS
-- [ ] Route 53 DNS
-- [ ] SES verificado
-- [ ] CloudWatch logs + alarmas
-- [ ] WAF configurado
-- [ ] CI/CD con GitHub Actions
-- [ ] Auto-scaling (2-10 tasks)
-- [ ] IAM roles con permisos mínimos
-- [ ] Backups automáticos
+- [x] ECR repository + Docker image publicada (`210037055290.dkr.ecr.us-east-1.amazonaws.com/delivery-backend`, `v1.0.0`–`v1.0.2` / `latest`)
+- [x] VPC con subnets públicas multi-AZ (`delivery-vpc`, 0 NAT Gateways para ahorro de costos)
+- [x] Security groups configurados (`delivery-alb-sg` 80/443 + `delivery-ecs-sg` TCP 3000 desde ALB)
+- [x] MongoDB Atlas (`deliveryapp.u8jrjaj.mongodb.net/delivery`) con acceso seguro y admin seed
+- [x] Redis Cloud Free en `us-east-1` (`@keyv/redis` + BullMQ TLS/username)
+- [x] S3 bucket (`delivery-app-mateo-2026`) + CloudFront CDN (`https://cdn.deliveryproo.com`)
+- [x] Secrets en Secrets Manager (`delivery/production/env`, secreto JSON consolidado de 13 claves)
+- [x] ECS Fargate cluster (`delivery-cluster`) + service (`delivery-backend-task-service-2jvedz4u` `RUNNING` / `HEALTHY`, 1 task optimizado `256` CPU / `512` MB)
+- [x] ACM certificado SSL Wildcard (`deliveryproo.com` + `*.deliveryproo.com`)
+- [x] ALB con HTTPS (`delivery-alb`: HTTPS 443 + redirect HTTP 80 → 443 + Target Group `delivery-backend-tg` con stickiness)
+- [x] Route 53 DNS (`api.deliveryproo.com` → ALB y `cdn.deliveryproo.com` → CloudFront)
+- [x] CloudWatch logs (`/ecs/delivery-backend`, retención 14 días)
+- [x] IAM roles con permisos mínimos (`delivery-deployer`, `deliveryEcsExecutionRole`, `deliveryBackendTaskRole`)
+- [x] AWS SES configurado (`deliveryproo.com` verificado en Route 53 + solicitud de salida de Sandbox enviada + credenciales SMTP IAM listas para activar en Secrets Manager al aprobarse)
+- [x] Auto-scaling ECS (`1–4` tasks al 70% CPU en `delivery-backend-task-service-2jvedz4u`)
+- [x] CloudWatch alarmas (`delivery-ecs-high-cpu` `CPU > 80%` + `delivery-backend-unhealthy` `UnHealthyHostCount >= 1`) + SNS `delivery-prod-alerts` confirmado
+- [x] Google Cloud Console OAuth HTTPS (`https://deliveryproo.com`, `https://www.deliveryproo.com`, `https://api.deliveryproo.com/api/v1/auth/oauth/bridge`)
+- [x] CI/CD con GitHub Actions (`.github/workflows/deploy.yml` → ECR → ECS zero-downtime) + pruebas productivas validadas en **Postman**
+- [ ] *(Diferido al escalar / post-lanzamiento)* Cambiar SMTP en Secrets Manager tras aprobación Sandbox SES, `noeviction` al pasar a Redis pago, token MercadoPago `APP_USR-` al cobrar real, AWS WAF y backups automatizados adicionales
 
 ---
 

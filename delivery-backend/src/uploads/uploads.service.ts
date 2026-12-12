@@ -39,17 +39,19 @@ export class UploadsService {
     )
       .trim()
       .replace(/\/+$/, '');
-    const accessKeyId =
-      this.configService.get<string>('AWS_ACCESS_KEY_ID') || '';
-    const secretAccessKey =
-      this.configService.get<string>('AWS_SECRET_ACCESS_KEY') || '';
+    const accessKeyId = (
+      this.configService.get<string>('AWS_ACCESS_KEY_ID') || ''
+    ).trim();
+    const secretAccessKey = (
+      this.configService.get<string>('AWS_SECRET_ACCESS_KEY') || ''
+    ).trim();
 
     this.s3Client = new S3Client({
-      region: this.region,
-      credentials: {
-        accessKeyId,
-        secretAccessKey,
-      },
+      region: this.region || 'us-east-1',
+      // En local usa las llaves del .env; en AWS ECS usa automáticamente el IAM Task Role (sin llaves estáticas)
+      ...(accessKeyId && secretAccessKey
+        ? { credentials: { accessKeyId, secretAccessKey } }
+        : {}),
     });
   }
 

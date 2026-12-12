@@ -3,7 +3,7 @@
 Guía arquitectónica y de implementación ordenada **fase por fase** para construir el Frontend completo de la plataforma **App Delivery**, conectando el **100% de los módulos, endpoints y WebSockets** construidos en las Fases 0 a 6 del Backend (`delivery-backend`) bajo los estándares de diseño de **`ui-ux-pro-max`**.
 
 > [!IMPORTANT]
-> **Estrategia del Proyecto:** Tras un **pulido rápido de fallos responsive críticos en la Web (Fase 9)**, el desarrollo móvil nativo comercial (**Cliente + Repartidor** en una única app) pasa al nuevo roadmap oficial [roadmap mobile delivery.md](roadmap%20mobile%20delivery.md) con **React Native + Expo** para su publicación en **Google Play Store** (manteniendo el **Panel Admin** 100% en Web). Las fases finales de **Despliegue en AWS (ECS Fargate)** y **Kubernetes (K8s)** + **lanzamiento en Play Store** cerrarán el ecosistema integrado de extremo a extremo.
+> **Estrategia del Proyecto:** Tras un **pulido rápido de fallos responsive críticos en la Web (Fase 9)**, el desarrollo móvil nativo comercial (**Cliente + Repartidor** en una única app) avanza en paralelo en [roadmap mobile delivery.md](roadmap%20mobile%20delivery.md) con **React Native + Expo** para su publicación en **Google Play Store** (manteniendo el **Panel Admin** 100% en Web). El **Backend API ya está activo en AWS ECS Fargate (`https://api.deliveryproo.com`)**, la **Fase 10** despliega esta Web en **`https://deliveryproo.com`** y **`https://www.deliveryproo.com`** (S3 + CloudFront + Route 53 + ACM + CI/CD) y la **Fase M8** publica la app nativa en Play Console.
 
 ---
 
@@ -389,7 +389,7 @@ delivery-frontend/
 1. **Roles definidos por plataforma:** **Cliente + Repartidor** vivirán en una sola app nativa (`delivery-mobile/`) que adapta sus pantallas según el rol (`CLIENT` / `DELIVERY`) para lanzamiento comercial en **Google Play Store**; el **Panel Admin** permanece en esta Web (`delivery-frontend/`).
 2. **Base técnica móvil:** **Expo (SDK 52+) + Expo Router + Development Builds / EAS Build** para generar un Android App Bundle (`.aab`) firmado para Play Store, con GPS en segundo plano real y Firebase FCM nativo.
 3. **Pulido rápido Web primero:** corregimos en 3-5 días los fallos responsive críticos existentes antes de iniciar `M0`, evitando arrastrar bugs visuales en Admin o accesos web compartidos.
-4. **Orden hacia producción:** `FE Fase 9 (Pulido Web)` → `Mobile M0–M7` → `Infraestructura Cloud (AWS ECS Fargate + Kubernetes)` + `Mobile M8 (Play Store)`.
+4. **Orden hacia producción:** `FE Fase 9 (Pulido Web)` + `Backend Fase 7 (AWS ECS Fargate — Bloques 7.1–7.3 ya activos en https://api.deliveryproo.com)` → `FE Fase 10 (Deploy Web en https://deliveryproo.com)` → `Mobile M7–M8 (Play Store .aab)` + `Backend Fase 8 (Kubernetes opcional)`.
 
 ### Tareas de la Fase 9
 
@@ -410,6 +410,41 @@ delivery-frontend/
 
 ---
 
+## ☁️ FASE 10 — Despliegue Web a Producción en AWS (`https://deliveryproo.com` y `https://www.deliveryproo.com`)
+**Duración estimada:** 1-2 días  
+**Costo estimado:** `~USD 0.00–0.50/mes` *(cubierto por CloudFront Free Tier de 1 TB/mes y el certificado SSL Wildcard ACM ya emitido para `deliveryproo.com` y `*.deliveryproo.com`)*.  
+**Objetivo:** Publicar `delivery-frontend/` como sitio estático ultra-rápido y seguro en **`https://deliveryproo.com`** y **`https://www.deliveryproo.com`**, conectado en vivo a **`https://api.deliveryproo.com`** (REST + WebSockets `wss://`) y **`https://cdn.deliveryproo.com`** (imágenes S3), habilitando el Panel Admin Web en producción, la tienda PWA y las URLs legales públicas exigidas por Meta OAuth y Google Play Store.
+
+### 🏗️ Arquitectura de Despliegue Web en AWS
+
+```mermaid
+flowchart LR
+    DNS["Route 53: deliveryproo.com & www.deliveryproo.com (A / AAAA Alias)"] --> CF["CloudFront CDN (delivery-web-cdn) + ACM Wildcard SSL + Security Headers"]
+    CF --> OAC["Origin Access Control (OAC) + Error 403/404 -> /index.html (200 SPA)"]
+    OAC --> S3["S3 Privado: delivery-frontend-prod (dist/ Vite)"]
+    CF -. "REST & WebSockets wss://" .-> API["Backend ECS Fargate: https://api.deliveryproo.com"]
+    CF -. "Imágenes productos/avatares" .-> CDN["Media CDN: https://cdn.deliveryproo.com"]
+```
+
+### Tareas de la Fase 10 (Paso a Paso)
+
+| # | Bloque / Tarea | Detalle Técnico |
+|---|----------------|-----------------|
+| 1 | **10.1 Build de Producción Vite, Variables y Rutas Legales (`/privacy` y `/delete-account`)** | Configurar `.env.production` / GitHub Secrets con `VITE_API_URL=https://api.deliveryproo.com/api/v1`, `VITE_WS_URL=https://api.deliveryproo.com`, `VITE_GOOGLE_CLIENT_ID` y `VITE_FACEBOOK_APP_ID`. Verificar que ningún helper de desarrollo quede expuesto fuera de `import.meta.env.DEV` y publicar las rutas públicas HTTPS **`https://deliveryproo.com/privacy`** (Política de Privacidad) y **`https://deliveryproo.com/delete-account`** (solicitud web de eliminación de cuenta conectada a `DELETE /api/v1/users/me` para compliance de Google Play Store y Meta OAuth). |
+| 2 | **10.2 Bucket S3 Privado (`delivery-frontend-prod`) + CloudFront (`delivery-web-cdn`) con OAC** | Crear bucket S3 privado en `us-east-1` (`Block all public access = ON`). Crear distribución CloudFront apuntando al bucket vía **Origin Access Control (OAC)** con: compresión **Brotli + Gzip**, `Default root object = index.html`, certificado ACM existente (`deliveryproo.com` + `*.deliveryproo.com`), **Alternate Domain Names (CNAMEs)** `deliveryproo.com` y `www.deliveryproo.com`, redirección `HTTP → HTTPS`, caché inmutable (`max-age=31536000, immutable`) para `/assets/*`, `no-cache, no-store, must-revalidate` para `index.html`, `manifest.webmanifest`, `sw.js` y `firebase-messaging-sw.js`, **Custom Error Responses** `403 → /index.html (200)` y `404 → /index.html (200)` para rutas SPA de React Router, y **Response Headers Policy** (`HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`). |
+| 3 | **10.3 DNS en Route 53 y Sincronización de Orígenes en Backend ECS** | En Route 53 (`deliveryproo.com`), crear registros **Alias `A` (IPv4)** y **`AAAA` (IPv6)** para `deliveryproo.com` y `www.deliveryproo.com` apuntando a la distribución CloudFront. Confirmar en AWS Secrets Manager / ECS Task Definition que `FRONTEND_URL=https://deliveryproo.com` y `ALLOWED_ORIGINS=https://deliveryproo.com,https://www.deliveryproo.com`. |
+| 4 | **10.4 Pipeline CI/CD en GitHub Actions (`.github/workflows/deploy-frontend.yml`)** | Automatizar en cada push a `main` que modifique `delivery-frontend/**`: `npm ci` → `npm run lint` → `npm run typecheck` → `npm run test` (Vitest) → `npm run build` → `aws s3 sync dist/ s3://delivery-frontend-prod --delete` (separando metadatos `immutable` para `assets/` y `no-cache` para HTML/SW) → `aws cloudfront create-invalidation --paths "/index.html" "/sw.js" "/firebase-messaging-sw.js" "/manifest.webmanifest"`. *(El `Dockerfile` Nginx `:8080` existente se conserva para Docker Compose local y Fase 8 opcional en Kubernetes).* |
+| 5 | **10.5 Validación End-to-End en Producción Real** | Verificar carga HTTPS en `https://deliveryproo.com` y `https://www.deliveryproo.com`, recarga directa de rutas SPA (`/admin/orders`, `/orders/123`), Login Admin/Cliente/Repartidor, Google OAuth en dominio real, subida de imágenes S3 servidas por `https://cdn.deliveryproo.com`, Checkout Efectivo y MercadoPago (retorno `302` a `/payments/success`), WebSockets en vivo (`wss://api.deliveryproo.com`), rutas `/privacy` y `/delete-account`, e instalación PWA. |
+
+### ✅ Checklist Fase 10
+- [ ] **10.1** Build Vite de producción limpio (`VITE_API_URL=https://api.deliveryproo.com/api/v1`, `VITE_WS_URL=https://api.deliveryproo.com`) y rutas públicas `/privacy` + `/delete-account` listas.
+- [ ] **10.2** Bucket S3 privado `delivery-frontend-prod` + CloudFront `delivery-web-cdn` con OAC, ACM SSL, Brotli/Gzip, Error `403/404 → /index.html (200)` y `no-cache` en `index.html`/`sw.js`.
+- [ ] **10.3** Registros `A`/`AAAA` Alias en Route 53 para `deliveryproo.com` y `www.deliveryproo.com` + `FRONTEND_URL`/`ALLOWED_ORIGINS` verificados en ECS.
+- [ ] **10.4** Pipeline CI/CD `.github/workflows/deploy-frontend.yml` (`lint → typecheck → test → build → s3 sync → cloudfront invalidation`).
+- [ ] **10.5** Validación E2E en navegador real sobre `https://deliveryproo.com` (SPA routing, OAuth, MercadoPago, WebSockets, PWA, Panel Admin y URLs legales).
+
+---
+
 ## 📊 Resumen Ejecutivo — Todas las Fases del Frontend
 
 | Fase | Módulo / Objetivo | Módulos del Backend Conectados | Duración Estimada |
@@ -424,8 +459,9 @@ delivery-frontend/
 | **Fase 7** | Panel Admin Ejecutivo: Analytics, Despacho, Catálogo S3, Cupones y Roles | `analytics`, `orders`, `products`, `categories`, `coupons`, `users`, `uploads` | 2 semanas |
 | **Fase 8** | Testing (Vitest + Playwright), PWA y Dockerización con Nginx | Integración Full-Stack completa | 1.5 semanas |
 | **Fase 9** | **Pulido Rápido de Fallos Responsive Críticos en Web** *(Puente hacia App Nativa)* | UI Web (tablas/gráficas Admin, `ProfilePage`, `CartDrawer`) | 3-5 días |
-| **Mobile (`M0–M8`)** | **App Nativa React Native + Expo (`delivery-mobile/`: Cliente + Repartidor)** → ver [roadmap mobile delivery.md](roadmap%20mobile%20delivery.md) | `auth`, `users`, `catalog`, `cart`, `orders`, `payments`, `delivery`, `events`, `notifications` | 11-13 semanas |
-| **Post-Mobile** | **Despliegue Full-Stack en AWS (ECS Fargate + S3/CloudFront) y Kubernetes + publicación en Google Play Store (`.aab`)** | Infraestructura Cloud Completa + Play Console | 3-4 semanas |
+| **Fase 10** | **Despliegue Web en AWS (`https://deliveryproo.com` y `www`: S3 + CloudFront + Route 53 + ACM + CI/CD)** | Infraestructura AWS + `api.deliveryproo.com` + `cdn.deliveryproo.com` | 1-2 días |
+| **Mobile (`M0–M8`)** | **App Nativa React Native + Expo (`delivery-mobile/`: Cliente + Repartidor + Admin móvil)** → ver [roadmap mobile delivery.md](roadmap%20mobile%20delivery.md) | `auth`, `users`, `catalog`, `cart`, `orders`, `payments`, `delivery`, `events`, `notifications` | 11-13 semanas |
+| **Post-Mobile** | **Despliegue Final `.aab` en Google Play Console (`M8`) y Fase 8 Backend Opcional (Kubernetes)** | AWS Producción + Google Play Console | 1-2 semanas |
 
 ---
 

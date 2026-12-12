@@ -156,4 +156,14 @@ describe('UploadsService', () => {
     expect(await service.deleteFile(null)).toBe(false);
     expect(mockSend).not.toHaveBeenCalled();
   });
+
+  it('omite credentials estáticas en S3Client cuando no hay llaves (modo IAM Task Role en AWS ECS)', async () => {
+    (S3Client as jest.Mock).mockClear();
+    await buildModule({
+      AWS_ACCESS_KEY_ID: '',
+      AWS_SECRET_ACCESS_KEY: '',
+    });
+
+    expect(S3Client).toHaveBeenCalledWith({ region: 'us-east-1' });
+  });
 });
