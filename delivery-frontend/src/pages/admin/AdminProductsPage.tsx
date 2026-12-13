@@ -867,7 +867,7 @@ export function AdminProductsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <Input
               label="Precio venta (COP)"
               type="text"
@@ -896,31 +896,33 @@ export function AdminProductsPage() {
                 })
               }
             />
-            <Input
-              label="Stock disponible (uds)"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0"
-              value={form.stock}
-              onChange={(e) => {
-                const sanitized = sanitizeNonNegativeIntegerInput(
-                  e.target.value,
-                );
-                const prevStock = parseNonNegativeInteger(form.stock, 0);
-                const nextStock = parseNonNegativeInteger(sanitized, 0);
-                const shouldAutoReactivate =
-                  Boolean(editing) &&
-                  (editing?.stock ?? 0) <= 0 &&
-                  prevStock <= 0 &&
-                  nextStock > 0;
-                setForm({
-                  ...form,
-                  stock: sanitized,
-                  available: shouldAutoReactivate ? true : form.available,
-                });
-              }}
-            />
+            <div className="col-span-2 sm:col-span-1">
+              <Input
+                label="Stock disponible (uds)"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                value={form.stock}
+                onChange={(e) => {
+                  const sanitized = sanitizeNonNegativeIntegerInput(
+                    e.target.value,
+                  );
+                  const prevStock = parseNonNegativeInteger(form.stock, 0);
+                  const nextStock = parseNonNegativeInteger(sanitized, 0);
+                  const shouldAutoReactivate =
+                    Boolean(editing) &&
+                    (editing?.stock ?? 0) <= 0 &&
+                    prevStock <= 0 &&
+                    nextStock > 0;
+                  setForm({
+                    ...form,
+                    stock: sanitized,
+                    available: shouldAutoReactivate ? true : form.available,
+                  });
+                }}
+              />
+            </div>
           </div>
 
           {/* Previsualización en vivo de Rentabilidad e Inventario */}
@@ -1052,12 +1054,13 @@ export function AdminProductsPage() {
               </label>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setIsOpen(false)}
+                className="w-full sm:w-auto"
               >
                 Cancelar
               </Button>
@@ -1066,6 +1069,7 @@ export function AdminProductsPage() {
                 size="sm"
                 isLoading={saveMutation.isPending}
                 disabled={uploading}
+                className="w-full sm:w-auto"
               >
                 {uploading ? 'Subiendo...' : 'Guardar'}
               </Button>

@@ -97,8 +97,8 @@ export function ProductDetailModal({
       description={categoryName || 'Detalles del producto'}
       size="lg"
       footer={
-        <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
             <span className="text-xs font-semibold text-slate-500">
               Cantidad:
             </span>
@@ -141,7 +141,7 @@ export function ProductDetailModal({
 
           <Button
             variant="primary"
-            size="lg"
+            size="md"
             disabled={stockState.isOutOfStock}
             onClick={() => {
               if (onAddToCart) {
@@ -151,7 +151,8 @@ export function ProductDetailModal({
               }
               onClose();
             }}
-            leftIcon={<ShoppingBag className="w-4 h-4" />}
+            leftIcon={<ShoppingBag className="w-4 h-4 shrink-0" />}
+            className="w-full sm:w-auto"
           >
             {!stockState.isOutOfStock
               ? `Agregar al Carrito · ${formatCurrency(product.price * quantity)}`
@@ -163,7 +164,7 @@ export function ProductDetailModal({
       <div className="space-y-4">
         {/* Product Hero Info */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-          <div className="sm:col-span-5 h-44 sm:h-48 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800">
+          <div className="sm:col-span-5 h-40 sm:h-48 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800">
             <img
               src={product.image || FALLBACK_PRODUCT_IMAGE}
               alt={product.name}

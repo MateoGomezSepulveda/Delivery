@@ -205,7 +205,7 @@ export function AddressesModal() {
       description="Selecciona dónde quieres recibir tu pedido o agrega una nueva ubicación con mapa."
       size="lg"
       footer={
-        <div className="w-full flex items-center justify-between">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
           {!isCreating ? (
             <Button
               variant="secondary"
@@ -244,7 +244,7 @@ export function AddressesModal() {
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           {/* Interactive Map Preview + GPS Button */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-orange-600" />
                 <span>Mapa Interactivo (OpenStreetMap)</span>
@@ -351,6 +351,7 @@ export function AddressesModal() {
               variant="primary"
               isLoading={createMutation.isPending}
               leftIcon={<CheckCircle2 className="w-4 h-4" />}
+              className="w-full sm:w-auto"
             >
               Guardar Dirección en mi Cuenta
             </Button>

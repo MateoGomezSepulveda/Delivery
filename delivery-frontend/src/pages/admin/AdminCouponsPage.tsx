@@ -428,11 +428,20 @@ export function AdminCouponsPage() {
             />
             Cupón activo
           </label>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>
+          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsOpen(false)}
+              className="w-full sm:w-auto"
+            >
               Cancelar
             </Button>
-            <Button type="submit" isLoading={saveMutation.isPending}>
+            <Button
+              type="submit"
+              isLoading={saveMutation.isPending}
+              className="w-full sm:w-auto"
+            >
               Guardar
             </Button>
           </div>
