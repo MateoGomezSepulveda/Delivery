@@ -209,14 +209,14 @@ export function CatalogPage() {
   return (
     <div className="space-y-8">
       {/* Hero Marketplace Banner — Licorería, Cigarrillos & Charcutería */}
-      <section className="relative overflow-hidden rounded-3xl border border-orange-200/70 dark:border-orange-900/40 bg-gradient-to-r from-orange-600 via-orange-500 to-red-600 p-6 sm:p-10 text-white shadow-warm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md px-3.5 py-1 text-xs font-semibold">
-              <Wine className="w-3.5 h-3.5" />
+      <section className="relative overflow-hidden rounded-3xl border border-orange-200/70 dark:border-orange-900/40 bg-gradient-to-r from-orange-600 via-orange-500 to-red-600 p-5 sm:p-10 text-white shadow-warm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+          <div className="max-w-2xl space-y-2.5 sm:space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md px-3 sm:px-3.5 py-1 text-[11px] sm:text-xs font-semibold">
+              <Wine className="w-3.5 h-3.5 shrink-0" />
               <span>Licorería, Cigarrillos, Quesos & Pasabocas a Domicilio</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
               Tus licores favoritos, cigarrillos y quesos selectos, directo a tu puerta.
             </h1>
             <p className="text-orange-50 text-sm sm:text-base leading-relaxed">
@@ -294,7 +294,7 @@ export function CatalogPage() {
       {/* Products Grid */}
       <section className="space-y-6">
         {isLoadingProducts ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {Array.from({ length: 8 }).map((_, idx) => (
               <ProductCardSkeleton key={idx} />
             ))}
@@ -350,7 +350,7 @@ export function CatalogPage() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
               {products.map((product) => {
                 const catId =
                   typeof product.categoryId === 'string'

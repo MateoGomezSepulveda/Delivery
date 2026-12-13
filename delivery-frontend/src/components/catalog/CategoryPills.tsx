@@ -70,27 +70,30 @@ export function CategoryPills({
 }: CategoryPillsProps) {
   if (isLoading) {
     return (
-      <div className="flex items-center gap-3 overflow-x-auto pb-2">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-11 w-36 rounded-2xl shrink-0" />
+          <Skeleton
+            key={i}
+            className="h-9 sm:h-11 w-28 sm:w-36 rounded-xl sm:rounded-2xl"
+          />
         ))}
       </div>
     );
   }
 
   return (
-    <div className="flex items-center gap-2.5 overflow-x-auto pb-2 no-scrollbar">
+    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
       <button
         type="button"
         onClick={() => onSelectCategory('')}
         className={cn(
-          'inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold transition-all duration-200 shrink-0 cursor-pointer border',
+          'inline-flex items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer border',
           selectedCategoryId === ''
             ? 'bg-orange-600 text-white border-orange-600 shadow-warm dark:bg-orange-500 dark:border-orange-500'
             : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-700',
         )}
       >
-        <LayoutGrid className="w-4 h-4" />
+        <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
         <span>Todo el Catálogo</span>
       </button>
 
@@ -102,13 +105,13 @@ export function CategoryPills({
             type="button"
             onClick={() => onSelectCategory(isActive ? '' : cat._id)}
             className={cn(
-              'inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold transition-all duration-200 shrink-0 cursor-pointer border',
+              'inline-flex items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer border',
               isActive
                 ? 'bg-orange-600 text-white border-orange-600 shadow-warm dark:bg-orange-500 dark:border-orange-500'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-700',
             )}
           >
-            {getCategoryIcon(cat.name)}
+            <span className="shrink-0">{getCategoryIcon(cat.name)}</span>
             <span>{cat.name}</span>
           </button>
         );

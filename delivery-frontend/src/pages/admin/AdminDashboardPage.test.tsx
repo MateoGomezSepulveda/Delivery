@@ -191,4 +191,43 @@ describe('AdminDashboardPage (Real Profit & Inventory Analytics)', () => {
     await user.click(screen.getByRole('button', { name: /más vendidos/i }));
     expect(screen.getByText('Six Pack Club Colombia')).toBeInTheDocument();
   });
+
+  it('renders mobile product profitability cards instead of wide table on viewports < 768px', async () => {
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockReturnValue({
+        matches: true,
+        media: '(max-width: 767px)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    });
+
+    try {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter
+            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+          >
+            <AdminDashboardPage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      expect(await screen.findByText('33.3%')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('article')).toHaveLength(2);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

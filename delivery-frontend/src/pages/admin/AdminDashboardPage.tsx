@@ -28,6 +28,7 @@ import {
 import { formatCurrency } from '@/utils/formatters';
 import { Badge, OrderStatusBadge } from '@/components/ui/Badge';
 import type { OrderStatus } from '@/types/api.types';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { cn } from '@/utils/cn';
 
 type ChartViewMode = 'both' | 'profit';
@@ -91,7 +92,7 @@ function RevenueProfitBars({
       : '0.0';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       {/* Inspector fijo superior: siempre legible y sin recortes por overflow */}
       {selectedPoint && (
         <div
@@ -151,7 +152,7 @@ function RevenueProfitBars({
       )}
 
       {/* Barras interactivas con soporte hover, foco y clic/táctil */}
-      <div className="flex items-end gap-2 sm:gap-3 h-52 pt-3 pb-1 overflow-x-auto">
+      <div className="flex items-end gap-2 sm:gap-3 h-52 pt-3 pb-1 overflow-x-auto max-w-full">
         {points.map((p) => {
           const cost = p.dailyCost ?? 0;
           const profit = p.dailyProfit ?? p.dailyRevenue - cost;
@@ -223,6 +224,7 @@ function RevenueProfitBars({
 }
 
 export function AdminDashboardPage() {
+  const isMobile = useIsMobile();
   const currentMonth = useMemo(() => getCurrentMonthKey(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonth);
   const [chartMode, setChartMode] = useState<ChartViewMode>('both');
@@ -315,7 +317,7 @@ export function AdminDashboardPage() {
         <div
           role="group"
           aria-label="Seleccionar mes de análisis"
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-sm self-start sm:self-auto"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 shadow-sm self-start sm:self-auto max-w-full"
         >
           <button
             type="button"
@@ -429,7 +431,7 @@ export function AdminDashboardPage() {
               <PiggyBank className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
             )}
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p
               className={cn(
                 'font-heading text-2xl font-extrabold',
@@ -468,7 +470,7 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Bloque 2: KPIs Operativos y Salud de Stock */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
@@ -527,7 +529,7 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Bloque 2.5: Arrastre de Saldos, Deudas e Inventario entre Meses */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-card space-y-3">
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-3 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ArrowRightLeft className="w-4 h-4 text-orange-600 shrink-0" />
@@ -634,7 +636,7 @@ export function AdminDashboardPage() {
       </section>
 
       {/* Bloque 3: Gráfica Comparativa Ventas vs. Ganancia Neta Real */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-card space-y-4">
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-4 min-w-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="font-heading font-extrabold text-slate-900 dark:text-white">
@@ -717,7 +719,7 @@ export function AdminDashboardPage() {
       </section>
 
       {/* Bloque 4: Rentabilidad Real por Producto */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-card space-y-4">
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="font-heading font-extrabold text-slate-900 dark:text-white">
@@ -761,6 +763,127 @@ export function AdminDashboardPage() {
           <p className="text-sm text-slate-500 py-6 text-center">
             Sin datos de ventas de productos todavía.
           </p>
+        ) : isMobile ? (
+          <div className="space-y-3">
+            {sortedProducts.map((p) => {
+              const cost = p.totalCost ?? 0;
+              const profit = p.totalProfit ?? p.totalRevenue - cost;
+              const margin =
+                p.profitMargin ??
+                (p.totalRevenue > 0
+                  ? Number(((profit / p.totalRevenue) * 100).toFixed(1))
+                  : 0);
+              const barPct = Math.max(
+                4,
+                Math.min(
+                  100,
+                  ((productSort === 'quantity'
+                    ? p.totalQuantitySold
+                    : Math.max(0, profit)) /
+                    topMetricMax) *
+                    100,
+                ),
+              );
+              const threshold = p.lowStockThreshold ?? 5;
+              const stockVal = p.currentStock;
+
+              return (
+                <article
+                  key={p.productId}
+                  className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-semibold text-sm text-slate-900 dark:text-white line-clamp-2 min-w-0">
+                      {p.name}
+                    </h4>
+                    <Badge
+                      variant={
+                        margin < 0
+                          ? 'danger'
+                          : margin < 15
+                            ? 'warning'
+                            : 'success'
+                      }
+                    >
+                      {margin}%
+                    </Badge>
+                  </div>
+
+                  <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-slate-800">
+                    <div
+                      className={cn(
+                        'h-1.5 rounded-full',
+                        profit < 0
+                          ? 'bg-red-500'
+                          : productSort === 'quantity'
+                            ? 'bg-orange-500'
+                            : 'bg-emerald-500',
+                      )}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Vendidos
+                      </span>
+                      <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                        {p.totalQuantitySold} uds
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Ingresos
+                      </span>
+                      <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                        {formatCurrency(p.totalRevenue)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Costo compra
+                      </span>
+                      <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                        {formatCurrency(cost)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                        Ganancia real
+                      </span>
+                      <span
+                        className={cn(
+                          'font-extrabold tabular-nums',
+                          profit < 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-emerald-600 dark:text-emerald-400',
+                        )}
+                      >
+                        {profit >= 0 ? '+' : ''}
+                        {formatCurrency(profit)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">
+                      Stock actual
+                    </span>
+                    {stockVal === null || stockVal === undefined ? (
+                      <span className="text-slate-400">—</span>
+                    ) : stockVal <= 0 ? (
+                      <Badge variant="danger">Agotado</Badge>
+                    ) : stockVal <= threshold ? (
+                      <Badge variant="warning">Quedan {stockVal}</Badge>
+                    ) : (
+                      <Badge variant="neutral">{stockVal} uds</Badge>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -876,7 +999,7 @@ export function AdminDashboardPage() {
 
       {/* Bloque 5: Alertas de Reposición de Inventario + Pedidos por Estado */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-card space-y-4">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-4 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500" />
@@ -928,7 +1051,7 @@ export function AdminDashboardPage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-card space-y-3">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-3 min-w-0">
           <h3 className="font-heading font-extrabold text-slate-900 dark:text-white">
             Pedidos por estado
           </h3>

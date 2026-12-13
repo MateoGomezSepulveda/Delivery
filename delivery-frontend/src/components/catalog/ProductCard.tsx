@@ -55,54 +55,64 @@ export function ProductCard({
         )}
 
         {/* Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-          <span className="rounded-full bg-slate-950/75 backdrop-blur-md text-white px-3 py-1 text-[11px] font-semibold">
+        <div className="absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 flex items-start justify-between gap-1.5 sm:gap-2">
+          <span className="max-w-[60%] sm:max-w-none truncate rounded-full bg-slate-950/75 backdrop-blur-md text-white px-2 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-[11px] font-semibold">
             {resolvedCategoryName}
           </span>
           {stockState.isOutOfStock ? (
-            <Badge variant="danger">Agotado</Badge>
+            <Badge
+              variant="danger"
+              className="shrink-0 px-1.5 py-0.5 text-[10px] sm:px-2.5 sm:text-xs"
+            >
+              Agotado
+            </Badge>
           ) : stockState.isLowStock ? (
-            <Badge variant="warning">
+            <Badge
+              variant="warning"
+              className="shrink-0 px-1.5 py-0.5 text-[10px] sm:px-2.5 sm:text-xs"
+            >
               Quedan {stockState.stock} {stockState.stock === 1 ? 'ud' : 'uds'}
             </Badge>
           ) : (
-            <Badge variant="success">Disponible</Badge>
+            <Badge variant="success" className="hidden sm:inline-flex shrink-0">
+              Disponible
+            </Badge>
           )}
         </div>
       </div>
 
       {/* Card Body */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-4">
-        <div className="space-y-1.5">
-          <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-1">
+      <div className="p-2.5 sm:p-4 lg:p-5 flex-1 flex flex-col justify-between gap-2.5 sm:gap-4">
+        <div className="space-y-1 sm:space-y-1.5">
+          <h3 className="font-heading text-[13px] sm:text-base lg:text-lg font-bold text-slate-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-2 sm:line-clamp-1 leading-snug">
             {product.name}
           </h3>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+          <p className="hidden sm:line-clamp-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
             {product.description}
           </p>
           {stockState.lowStockLabel && (
             <p
               role="status"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 px-2.5 py-1 text-xs font-bold text-amber-800 dark:text-amber-300 mt-1"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-bold text-amber-800 dark:text-amber-300 mt-1"
             >
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>{stockState.lowStockLabel}</span>
+              <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="line-clamp-1">{stockState.lowStockLabel}</span>
             </p>
           )}
         </div>
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-          <div>
-            <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="min-w-0">
+            <span className="hidden sm:block text-[10px] uppercase tracking-wider font-semibold text-slate-400">
               Precio
             </span>
-            <span className="font-heading text-lg font-extrabold text-slate-900 dark:text-white">
+            <span className="font-heading text-sm sm:text-lg font-extrabold text-slate-900 dark:text-white tabular-nums block truncate">
               {formatCurrency(product.price)}
             </span>
           </div>
 
           <div
-            className="flex items-center gap-2"
+            className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <Button
@@ -110,6 +120,7 @@ export function ProductCard({
               size="icon"
               onClick={() => onSelectProduct(product)}
               title="Ver detalles y opiniones del producto"
+              className="hidden sm:inline-flex shrink-0"
             >
               <Eye className="w-4 h-4" />
             </Button>
@@ -121,11 +132,12 @@ export function ProductCard({
               onClick={() =>
                 onAddToCart ? onAddToCart(product) : onSelectProduct(product)
               }
+              className="w-full sm:w-auto px-2.5 sm:px-3 text-xs sm:text-sm"
               leftIcon={
                 !stockState.isOutOfStock ? (
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 ) : (
-                  <ShoppingBag className="w-4 h-4" />
+                  <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 )
               }
             >

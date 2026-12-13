@@ -53,7 +53,7 @@ export function ProductFiltersBar({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-card space-y-4">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 shadow-card space-y-3.5 sm:space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
         {/* Search Input */}
         <div className="md:col-span-5">
@@ -108,8 +108,8 @@ export function ProductFiltersBar({
       </div>
 
       {/* Bottom Filter Toggles */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <SlidersHorizontal className="w-3.5 h-3.5 text-orange-600" />
             <span>Filtros rápidos:</span>

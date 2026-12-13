@@ -10,6 +10,7 @@ import {
   Camera,
   Car,
   CheckCircle2,
+  ChevronDown,
   Clock,
   KeyRound,
   Link2,
@@ -52,6 +53,7 @@ import {
   getDeliveryProfileApi,
 } from '@/api/endpoints/delivery.api';
 import { useRiderDiscountQuota } from '@/hooks/useRiderDiscountQuota';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { extractErrorMessage, getStoredTokens } from '@/api/axios.client';
 import type { VehicleType } from '@/types/delivery.types';
 import {
@@ -96,9 +98,19 @@ const RIDER_VEHICLES: {
   },
 ];
 
+type AccountSectionKey = 'personal' | 'security' | 'social' | 'notifications';
+
 export function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
+  const [openSection, setOpenSection] = useState<AccountSectionKey | null>(
+    'personal',
+  );
+  const toggleSection = (section: AccountSectionKey) =>
+    setOpenSection((prev) => (prev === section ? null : section));
+  const isSectionExpanded = (section: AccountSectionKey) =>
+    !isMobile || openSection === section;
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const activeTab: 'account' | 'orders' | 'rider' =
@@ -589,8 +601,8 @@ export function ProfilePage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       {/* Header Profile Card */}
-      <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-card flex flex-col sm:flex-row items-center justify-between gap-6">
-        <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+      <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 shadow-card flex flex-col sm:flex-row items-center justify-between gap-5 sm:gap-6">
+        <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 text-center sm:text-left min-w-0">
           <div className="relative group">
             <button
               type="button"
@@ -632,15 +644,15 @@ export function ProfilePage() {
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0 max-w-full">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-              <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white break-words">
                 {user.name}
               </h1>
               <RoleBadge role={user.role} />
             </div>
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-slate-500 dark:text-slate-400 break-all">
                 {user.email}
               </p>
               {user.isEmailVerified === true ? (
@@ -689,7 +701,7 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 shrink-0">
           {isRider && (
             <Link to="/delivery">
               <Button
@@ -730,31 +742,31 @@ export function ProfilePage() {
       </div>
 
       {/* Navigation Tabs inside Profile: Datos de Cuenta | Mis Pedidos | Modo Repartidor */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-sm w-full sm:w-fit">
         <button
           type="button"
           onClick={() => setActiveTab('account')}
           className={cn(
-            'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer',
+            'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-all cursor-pointer',
             activeTab === 'account'
               ? 'bg-orange-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600',
+              : 'text-slate-600 dark:text-slate-300 hover:bg-orange-50/60 dark:hover:bg-slate-800 hover:text-orange-600 dark:hover:text-orange-400',
           )}
         >
-          <UserIcon className="w-4 h-4" />
+          <UserIcon className="w-4 h-4 shrink-0" />
           <span>Datos y Seguridad</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('orders')}
           className={cn(
-            'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer',
+            'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-all cursor-pointer',
             activeTab === 'orders'
               ? 'bg-orange-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-orange-50/60 hover:text-orange-600',
+              : 'text-slate-600 dark:text-slate-300 hover:bg-orange-50/60 dark:hover:bg-slate-800 hover:text-orange-600 dark:hover:text-orange-400',
           )}
         >
-          <Package className="w-4 h-4" />
+          <Package className="w-4 h-4 shrink-0" />
           <span>Mis Pedidos</span>
         </button>
         {user.role !== 'ADMIN' && (
@@ -762,13 +774,13 @@ export function ProfilePage() {
             type="button"
             onClick={() => setActiveTab('rider')}
             className={cn(
-              'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer',
+              'w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-all cursor-pointer',
               activeTab === 'rider'
                 ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-blue-700 bg-blue-50/70 hover:bg-blue-100/80',
+                : 'text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-950/70',
             )}
           >
-            <Bike className="w-4 h-4" />
+            <Bike className="w-4 h-4 shrink-0" />
             <span>
               {isRider
                 ? 'Beneficios Mensajero (-10%)'
@@ -1120,343 +1132,523 @@ export function ProfilePage() {
       ) : (
         <>
           {/* Forms Grid: Personal Info & Password Change */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {/* Form 1: Datos Personales */}
             <form
               onSubmit={handleUpdateProfile}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-card space-y-5"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-card"
             >
-              <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-4">
-                <UserIcon className="w-5 h-5 text-orange-600" />
-                <div>
-                  <h2 className="text-base font-bold">Información Personal</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Actualiza tu nombre y correo electrónico de contacto
-                  </p>
+              {isMobile ? (
+                <button
+                  type="button"
+                  aria-expanded={isSectionExpanded('personal')}
+                  aria-controls="profile-section-personal"
+                  onClick={() => toggleSection('personal')}
+                  className={cn(
+                    'w-full flex items-center justify-between gap-3 text-left cursor-pointer',
+                    isSectionExpanded('personal') &&
+                      'border-b border-slate-100 dark:border-slate-800 pb-4',
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <UserIcon className="w-5 h-5 text-orange-600 shrink-0" />
+                    <div className="min-w-0">
+                      <h2 className="text-base font-bold">
+                        Información Personal
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Actualiza tu nombre y correo electrónico de contacto
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      'w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200',
+                      isSectionExpanded('personal') && 'rotate-180',
+                    )}
+                  />
+                </button>
+              ) : (
+                <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <UserIcon className="w-5 h-5 text-orange-600 shrink-0" />
+                  <div>
+                    <h2 className="text-base font-bold">
+                      Información Personal
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Actualiza tu nombre y correo electrónico de contacto
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <Input
-                label="Nombre Completo"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                leftIcon={<UserIcon className="w-4 h-4" />}
-              />
+              {isSectionExpanded('personal') && (
+                <div
+                  id="profile-section-personal"
+                  className="space-y-4 sm:space-y-5 pt-4 sm:pt-5"
+                >
+                  <Input
+                    label="Nombre Completo"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    leftIcon={<UserIcon className="w-4 h-4" />}
+                  />
 
-              <Input
-                label="Correo Electrónico"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                leftIcon={<Mail className="w-4 h-4" />}
-                helperText="Si cambias tu correo, deberás verificar la nueva dirección."
-              />
+                  <Input
+                    label="Correo Electrónico"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    leftIcon={<Mail className="w-4 h-4" />}
+                    helperText="Si cambias tu correo, deberás verificar la nueva dirección."
+                  />
 
-              <Input
-                label="Número de Celular"
-                type="tel"
-                placeholder="Número de contacto"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                leftIcon={<Phone className="w-4 h-4" />}
-              />
+                  <Input
+                    label="Número de Celular"
+                    type="tel"
+                    placeholder="Número de contacto"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    leftIcon={<Phone className="w-4 h-4" />}
+                  />
 
-              <Button
-                type="submit"
-                variant="primary"
-                isLoading={isSavingProfile}
-                leftIcon={<CheckCircle2 className="w-4 h-4" />}
-              >
-                Guardar Cambios
-              </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    isLoading={isSavingProfile}
+                    leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                    className="w-full sm:w-auto"
+                  >
+                    Guardar Cambios
+                  </Button>
+                </div>
+              )}
             </form>
 
             {/* Form 2: Cambiar Contraseña */}
             <form
               onSubmit={handleUpdatePassword}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-card space-y-5"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-card"
             >
-              <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-4">
-                <KeyRound className="w-5 h-5 text-blue-600" />
-                <div>
-                  <h2 className="text-base font-bold">Seguridad y Contraseña</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Mantén tu cuenta protegida actualizando tu clave
-                  </p>
+              {isMobile ? (
+                <button
+                  type="button"
+                  aria-expanded={isSectionExpanded('security')}
+                  aria-controls="profile-section-security"
+                  onClick={() => toggleSection('security')}
+                  className={cn(
+                    'w-full flex items-center justify-between gap-3 text-left cursor-pointer',
+                    isSectionExpanded('security') &&
+                      'border-b border-slate-100 dark:border-slate-800 pb-4',
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <KeyRound className="w-5 h-5 text-blue-600 shrink-0" />
+                    <div className="min-w-0">
+                      <h2 className="text-base font-bold">
+                        Seguridad y Contraseña
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Mantén tu cuenta protegida actualizando tu clave
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      'w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200',
+                      isSectionExpanded('security') && 'rotate-180',
+                    )}
+                  />
+                </button>
+              ) : (
+                <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <KeyRound className="w-5 h-5 text-blue-600 shrink-0" />
+                  <div>
+                    <h2 className="text-base font-bold">
+                      Seguridad y Contraseña
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Mantén tu cuenta protegida actualizando tu clave
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <Input
-                label="Nueva Contraseña"
-                type="password"
-                placeholder="Mínimo 6 caracteres"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                leftIcon={<Lock className="w-4 h-4" />}
-              />
+              {isSectionExpanded('security') && (
+                <div
+                  id="profile-section-security"
+                  className="space-y-4 sm:space-y-5 pt-4 sm:pt-5"
+                >
+                  <Input
+                    label="Nueva Contraseña"
+                    type="password"
+                    placeholder="Mínimo 6 caracteres"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    leftIcon={<Lock className="w-4 h-4" />}
+                  />
 
-              <Input
-                label="Confirmar Nueva Contraseña"
-                type="password"
-                placeholder="Repite la nueva contraseña"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                leftIcon={<Lock className="w-4 h-4" />}
-              />
+                  <Input
+                    label="Confirmar Nueva Contraseña"
+                    type="password"
+                    placeholder="Repite la nueva contraseña"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    leftIcon={<Lock className="w-4 h-4" />}
+                  />
 
-              <Button
-                type="submit"
-                variant="secondary"
-                isLoading={isSavingPassword}
-                leftIcon={<ShieldCheck className="w-4 h-4" />}
-              >
-                Actualizar Contraseña
-              </Button>
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    isLoading={isSavingPassword}
+                    leftIcon={<ShieldCheck className="w-4 h-4" />}
+                    className="w-full sm:w-auto"
+                  >
+                    Actualizar Contraseña
+                  </Button>
+                </div>
+              )}
             </form>
           </div>
 
           {/* Linked Social Accounts Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-card space-y-5">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-              <div className="flex items-center gap-2.5">
-                <Link2 className="w-5 h-5 text-orange-600 shrink-0" />
-                <div>
-                  <h2 className="text-base font-bold">Cuentas vinculadas</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Conecta Google o Facebook para iniciar sesión con un solo
-                    clic sin escribir tu contraseña.
-                  </p>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-card">
+            {isMobile ? (
+              <button
+                type="button"
+                aria-expanded={isSectionExpanded('social')}
+                aria-controls="profile-section-social"
+                onClick={() => toggleSection('social')}
+                className={cn(
+                  'w-full flex items-center justify-between gap-3 text-left cursor-pointer',
+                  isSectionExpanded('social') &&
+                    'border-b border-slate-100 dark:border-slate-800 pb-4',
+                )}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Link2 className="w-5 h-5 text-orange-600 shrink-0" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold">Cuentas vinculadas</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Conecta Google o Facebook para iniciar sesión con un solo
+                      clic.
+                    </p>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    'w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200',
+                    isSectionExpanded('social') && 'rotate-180',
+                  )}
+                />
+              </button>
+            ) : (
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <Link2 className="w-5 h-5 text-orange-600 shrink-0" />
+                  <div>
+                    <h2 className="text-base font-bold">Cuentas vinculadas</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Conecta Google o Facebook para iniciar sesión con un solo
+                      clic sin escribir tu contraseña.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Google Row */}
-              <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm shrink-0">
-                    <GoogleBrandIcon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      Google
-                    </p>
+            {isSectionExpanded('social') && (
+              <div
+                id="profile-section-social"
+                className="space-y-4 pt-4 sm:pt-5"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+                  {/* Google Row */}
+                  <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm shrink-0">
+                        <GoogleBrandIcon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
+                          Google
+                        </p>
+                        {isGoogleLinked ? (
+                          <Badge variant="success">Conectada</Badge>
+                        ) : (
+                          <Badge variant="neutral">No vinculada</Badge>
+                        )}
+                      </div>
+                    </div>
+
                     {isGoogleLinked ? (
-                      <Badge variant="success">Conectada</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={socialActionLoading === 'google'}
+                        disabled={
+                          socialActionLoading !== null ||
+                          activeAuthMethodsCount <= 1
+                        }
+                        title={
+                          activeAuthMethodsCount <= 1
+                            ? 'Configura primero una contraseña para poder desvincular Google'
+                            : 'Desvincular cuenta de Google'
+                        }
+                        onClick={() => handleUnlinkSocial('google')}
+                        leftIcon={<Unlink className="w-3.5 h-3.5" />}
+                      >
+                        Desvincular
+                      </Button>
                     ) : (
-                      <Badge variant="neutral">No vinculada</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={socialActionLoading === 'google'}
+                        disabled={socialActionLoading !== null}
+                        onClick={() => handleLinkSocial('google')}
+                        leftIcon={
+                          <Link2 className="w-3.5 h-3.5 text-orange-600" />
+                        }
+                      >
+                        Vincular
+                      </Button>
                     )}
                   </div>
-                </div>
 
-                {isGoogleLinked ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    isLoading={socialActionLoading === 'google'}
-                    disabled={
-                      socialActionLoading !== null ||
-                      activeAuthMethodsCount <= 1
-                    }
-                    title={
-                      activeAuthMethodsCount <= 1
-                        ? 'Configura primero una contraseña para poder desvincular Google'
-                        : 'Desvincular cuenta de Google'
-                    }
-                    onClick={() => handleUnlinkSocial('google')}
-                    leftIcon={<Unlink className="w-3.5 h-3.5" />}
-                  >
-                    Desvincular
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    isLoading={socialActionLoading === 'google'}
-                    disabled={socialActionLoading !== null}
-                    onClick={() => handleLinkSocial('google')}
-                    leftIcon={<Link2 className="w-3.5 h-3.5 text-orange-600" />}
-                  >
-                    Vincular
-                  </Button>
-                )}
-              </div>
+                  {/* Facebook Row */}
+                  <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm shrink-0">
+                        <FacebookBrandIcon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
+                          Facebook
+                        </p>
+                        {isFacebookLinked ? (
+                          <Badge variant="success">Conectada</Badge>
+                        ) : (
+                          <Badge variant="neutral">No vinculada</Badge>
+                        )}
+                      </div>
+                    </div>
 
-              {/* Facebook Row */}
-              <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm shrink-0">
-                    <FacebookBrandIcon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      Facebook
-                    </p>
                     {isFacebookLinked ? (
-                      <Badge variant="success">Conectada</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={socialActionLoading === 'facebook'}
+                        disabled={
+                          socialActionLoading !== null ||
+                          activeAuthMethodsCount <= 1
+                        }
+                        title={
+                          activeAuthMethodsCount <= 1
+                            ? 'Configura primero una contraseña para poder desvincular Facebook'
+                            : 'Desvincular cuenta de Facebook'
+                        }
+                        onClick={() => handleUnlinkSocial('facebook')}
+                        leftIcon={<Unlink className="w-3.5 h-3.5" />}
+                      >
+                        Desvincular
+                      </Button>
                     ) : (
-                      <Badge variant="neutral">No vinculada</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={socialActionLoading === 'facebook'}
+                        disabled={socialActionLoading !== null}
+                        onClick={() => handleLinkSocial('facebook')}
+                        leftIcon={
+                          <Link2 className="w-3.5 h-3.5 text-blue-600" />
+                        }
+                      >
+                        Vincular
+                      </Button>
                     )}
                   </div>
                 </div>
 
-                {isFacebookLinked ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    isLoading={socialActionLoading === 'facebook'}
-                    disabled={
-                      socialActionLoading !== null ||
-                      activeAuthMethodsCount <= 1
-                    }
-                    title={
-                      activeAuthMethodsCount <= 1
-                        ? 'Configura primero una contraseña para poder desvincular Facebook'
-                        : 'Desvincular cuenta de Facebook'
-                    }
-                    onClick={() => handleUnlinkSocial('facebook')}
-                    leftIcon={<Unlink className="w-3.5 h-3.5" />}
-                  >
-                    Desvincular
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    isLoading={socialActionLoading === 'facebook'}
-                    disabled={socialActionLoading !== null}
-                    onClick={() => handleLinkSocial('facebook')}
-                    leftIcon={<Link2 className="w-3.5 h-3.5 text-blue-600" />}
-                  >
-                    Vincular
-                  </Button>
+                {!hasLocalPassword && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Tu cuenta inició con un proveedor externo. Si deseas
+                    desvincularlo más adelante, define primero una contraseña en
+                    la tarjeta de <strong>Seguridad y Contraseña</strong>.
+                  </p>
                 )}
               </div>
-            </div>
-
-            {!hasLocalPassword && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tu cuenta inició con un proveedor externo. Si deseas
-                desvincularlo más adelante, define primero una contraseña en la
-                tarjeta de <strong>Seguridad y Contraseña</strong>.
-              </p>
             )}
           </div>
 
           {/* Browser Notifications Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-card space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-orange-600" />
-                    <span>Notificaciones de tu Pedido</span>
-                  </h3>
-                  {notifPermission === 'granted' ? (
-                    <Badge variant="success">Activas en este navegador</Badge>
-                  ) : notifPermission === 'denied' ? (
-                    <Badge variant="danger">Bloqueadas en navegador</Badge>
-                  ) : notifPermission === 'unsupported' ? (
-                    <Badge variant="neutral">No soportado</Badge>
-                  ) : (
-                    <Badge variant="warning">Permiso pendiente</Badge>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Recibe avisos instantáneos cuando tu pedido sea confirmado,
-                  esté en camino o llegue a tu dirección.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {notifPermission === 'default' && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleEnableNotifications}
-                    leftIcon={<Bell className="w-4 h-4" />}
-                  >
-                    Activar Alertas
-                  </Button>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-card">
+            {isMobile ? (
+              <button
+                type="button"
+                aria-expanded={isSectionExpanded('notifications')}
+                aria-controls="profile-section-notifications"
+                onClick={() => toggleSection('notifications')}
+                className={cn(
+                  'w-full flex items-center justify-between gap-3 text-left cursor-pointer',
+                  isSectionExpanded('notifications') &&
+                    'border-b border-slate-100 dark:border-slate-800 pb-4',
                 )}
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-orange-600 shrink-0" />
+                      <span>Notificaciones de tu Pedido</span>
+                    </h3>
+                    {notifPermission === 'granted' ? (
+                      <Badge variant="success">Activas</Badge>
+                    ) : notifPermission === 'denied' ? (
+                      <Badge variant="danger">Bloqueadas</Badge>
+                    ) : notifPermission === 'unsupported' ? (
+                      <Badge variant="neutral">No soportado</Badge>
+                    ) : (
+                      <Badge variant="warning">Pendiente</Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Avisos instantáneos del estado de tus pedidos.
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    'w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200',
+                    isSectionExpanded('notifications') && 'rotate-180',
+                  )}
+                />
+              </button>
+            ) : null}
+
+            {isSectionExpanded('notifications') && (
+              <div
+                id="profile-section-notifications"
+                className={cn('space-y-4', isMobile && 'pt-4')}
+              >
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  {!isMobile && (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold flex items-center gap-2">
+                          <Bell className="w-4 h-4 text-orange-600" />
+                          <span>Notificaciones de tu Pedido</span>
+                        </h3>
+                        {notifPermission === 'granted' ? (
+                          <Badge variant="success">
+                            Activas en este navegador
+                          </Badge>
+                        ) : notifPermission === 'denied' ? (
+                          <Badge variant="danger">
+                            Bloqueadas en navegador
+                          </Badge>
+                        ) : notifPermission === 'unsupported' ? (
+                          <Badge variant="neutral">No soportado</Badge>
+                        ) : (
+                          <Badge variant="warning">Permiso pendiente</Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Recibe avisos instantáneos cuando tu pedido sea
+                        confirmado, esté en camino o llegue a tu dirección.
+                      </p>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {notifPermission === 'default' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleEnableNotifications}
+                        leftIcon={<Bell className="w-4 h-4" />}
+                      >
+                        Activar Alertas
+                      </Button>
+                    )}
+
+                    {notifPermission === 'denied' && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const updated = getNotificationPermission();
+                            setNotifPermission(updated);
+                            if (updated === 'granted') {
+                              toast.success(
+                                'Permiso detectado. Ya puedes probar tus notificaciones.',
+                              );
+                            } else {
+                              toast.info(
+                                'Las notificaciones siguen bloqueadas en el navegador.',
+                              );
+                            }
+                          }}
+                          leftIcon={<RefreshCw className="w-4 h-4" />}
+                        >
+                          Verificar permiso
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            playNotificationSound();
+                            toast.info('Alerta de respaldo en pantalla', {
+                              description:
+                                'Mientras mantengas la app abierta seguirás recibiendo avisos con sonido.',
+                            });
+                          }}
+                          leftIcon={<Bell className="w-4 h-4" />}
+                        >
+                          Probar alerta en pantalla
+                        </Button>
+                      </>
+                    )}
+
+                    {notifPermission === 'granted' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={isTestingNotif}
+                        onClick={handleTestNotification}
+                        leftIcon={<Bell className="w-4 h-4" />}
+                      >
+                        Probar Notificación
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
                 {notifPermission === 'denied' && (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const updated = getNotificationPermission();
-                        setNotifPermission(updated);
-                        if (updated === 'granted') {
-                          toast.success(
-                            'Permiso detectado. Ya puedes probar tus notificaciones.',
-                          );
-                        } else {
-                          toast.info(
-                            'Las notificaciones siguen bloqueadas en el navegador.',
-                          );
-                        }
-                      }}
-                      leftIcon={<RefreshCw className="w-4 h-4" />}
-                    >
-                      Verificar permiso
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        playNotificationSound();
-                        toast.info('Alerta de respaldo en pantalla', {
-                          description:
-                            'Mientras mantengas la app abierta seguirás recibiendo avisos con sonido.',
-                        });
-                      }}
-                      leftIcon={<Bell className="w-4 h-4" />}
-                    >
-                      Probar alerta en pantalla
-                    </Button>
-                  </>
-                )}
-
-                {notifPermission === 'granted' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    isLoading={isTestingNotif}
-                    onClick={handleTestNotification}
-                    leftIcon={<Bell className="w-4 h-4" />}
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200"
                   >
-                    Probar Notificación
-                  </Button>
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-bold">
+                        Cómo desbloquear las notificaciones en tu navegador:
+                      </p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-amber-800 dark:text-amber-300">
+                        <li>
+                          Haz clic en el icono de configuración (candado o
+                          ajustes) a la izquierda de la URL.
+                        </li>
+                        <li>
+                          Cambia el permiso <strong>Notificaciones</strong> a{' '}
+                          <strong>Permitir</strong>.
+                        </li>
+                        <li>
+                          Pulsa <strong>Verificar permiso</strong> o recarga la
+                          página.
+                        </li>
+                      </ol>
+                    </div>
+                  </div>
                 )}
-              </div>
-            </div>
-
-            {notifPermission === 'denied' && (
-              <div
-                role="alert"
-                className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200"
-              >
-                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <p className="font-bold">
-                    Cómo desbloquear las notificaciones en tu navegador:
-                  </p>
-                  <ol className="list-decimal list-inside space-y-0.5 text-amber-800 dark:text-amber-300">
-                    <li>
-                      Haz clic en el icono de configuración (candado o ajustes)
-                      a la izquierda de la URL.
-                    </li>
-                    <li>
-                      Cambia el permiso <strong>Notificaciones</strong> a{' '}
-                      <strong>Permitir</strong>.
-                    </li>
-                    <li>
-                      Pulsa <strong>Verificar permiso</strong> o recarga la
-                      página.
-                    </li>
-                  </ol>
-                </div>
               </div>
             )}
           </div>

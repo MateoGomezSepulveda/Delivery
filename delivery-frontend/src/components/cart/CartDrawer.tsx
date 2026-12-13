@@ -125,13 +125,14 @@ export function CartDrawer() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
               <Button
                 variant="outline"
                 size="sm"
                 isLoading={clearMutation.isPending}
                 onClick={() => clearMutation.mutate()}
-                leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+                className="px-2.5 sm:px-3"
               >
                 Vaciar Carrito
               </Button>
@@ -142,7 +143,8 @@ export function CartDrawer() {
                   closeDrawer();
                   navigate('/checkout');
                 }}
-                rightIcon={<ArrowRight className="w-4 h-4" />}
+                rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+                className="px-2.5 sm:px-3"
               >
                 Ir a Pagar
               </Button>
@@ -231,24 +233,24 @@ export function CartDrawer() {
               return (
                 <div
                   key={prodId}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center justify-between gap-3 shadow-sm"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                     {prodImage && (
                       <img
                         src={prodImage}
                         alt={prodName}
-                        className="h-14 w-14 rounded-xl object-cover shrink-0 bg-slate-100"
+                        className="h-14 w-14 rounded-xl object-cover shrink-0 bg-slate-100 dark:bg-slate-800"
                       />
                     )}
-                    <div className="min-w-0">
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2 sm:truncate">
                         {prodName}
                       </h4>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                         {formatCurrency(item.price)} × {item.quantity}
                       </p>
-                      <p className="text-xs font-extrabold text-orange-600 dark:text-orange-400 mt-0.5">
+                      <p className="text-xs font-extrabold text-orange-600 dark:text-orange-400 mt-0.5 tabular-nums">
                         {formatCurrency(item.price * item.quantity)}
                       </p>
                       {stockState?.isLowStock && (
@@ -259,7 +261,7 @@ export function CartDrawer() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center justify-end gap-2.5 sm:gap-2 shrink-0 pt-2.5 border-t border-slate-100 dark:border-slate-800 sm:pt-0 sm:border-0">
                     <div
                       className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5"
                       role="group"
@@ -280,14 +282,14 @@ export function CartDrawer() {
                             ? 'Cantidad mínima: 1. Usa la papelera para eliminar el producto'
                             : 'Quitar 1 unidad'
                         }
-                        className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 hover:text-orange-600 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 disabled:opacity-35 disabled:cursor-not-allowed"
+                        className="h-9 w-9 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 hover:text-orange-600 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 disabled:opacity-35 disabled:cursor-not-allowed"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
 
                       <span
                         aria-live="polite"
-                        className="min-w-[1.75rem] px-1 text-center text-xs font-extrabold tabular-nums text-slate-900 dark:text-white select-none"
+                        className="min-w-[2rem] sm:min-w-[1.75rem] px-1 text-center text-xs font-extrabold tabular-nums text-slate-900 dark:text-white select-none"
                       >
                         {item.quantity}
                       </span>
@@ -304,7 +306,7 @@ export function CartDrawer() {
                             ? 'Stock máximo disponible alcanzado'
                             : 'Sumar 1 unidad'
                         }
-                        className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 hover:text-orange-600 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 disabled:opacity-35 disabled:cursor-not-allowed"
+                        className="h-9 w-9 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 hover:text-orange-600 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 disabled:opacity-35 disabled:cursor-not-allowed"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -316,9 +318,9 @@ export function CartDrawer() {
                       disabled={isUpdatingCart}
                       aria-label={`Eliminar ${prodName} del carrito`}
                       title="Eliminar producto del carrito"
-                      className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/40 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="h-10 w-10 sm:h-8 sm:w-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/40 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                   </div>
                 </div>

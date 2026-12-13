@@ -59,21 +59,21 @@ export function ClientLayout() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 overflow-x-hidden">
       {/* Floating Navbar following ui-ux-pro-max rules */}
-      <header className="sticky top-4 z-40 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md shadow-card px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md shadow-card px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand Logo + Address Pill */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <Link
               to="/"
-              className="flex items-center gap-2.5 group cursor-pointer"
+              className="flex items-center gap-2 sm:gap-2.5 group cursor-pointer shrink-0"
             >
-              <div className="h-10 w-10 rounded-xl bg-orange-600 dark:bg-orange-500 text-white flex items-center justify-center shadow-warm transition-transform duration-200 group-hover:scale-105">
-                <Wine className="w-5 h-5" />
+              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-orange-600 dark:bg-orange-500 text-white flex items-center justify-center shadow-warm transition-transform duration-200 group-hover:scale-105 shrink-0">
+                <Wine className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div>
-                <span className="font-heading text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+                <span className="font-heading text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                   Delivery<span className="text-orange-600 dark:text-orange-400">Pro</span>
                 </span>
               </div>
@@ -92,7 +92,7 @@ export function ClientLayout() {
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {isAuthenticated && (
               <span
                 title={
@@ -101,41 +101,45 @@ export function ClientLayout() {
                     : 'Tiempo real desconectado'
                 }
                 className={cn(
-                  'h-2.5 w-2.5 rounded-full shrink-0',
+                  'hidden sm:inline-block h-2.5 w-2.5 rounded-full shrink-0',
                   socketConnected ? 'bg-emerald-500' : 'bg-slate-400',
                 )}
               />
             )}
 
             {isAuthenticated && user ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 {user.role === 'DELIVERY' && (
                   <Link
                     to="/delivery"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/80 hover:bg-blue-100/80 h-9 px-3 text-xs font-bold text-blue-700 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/50 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 h-9 px-2.5 sm:px-3 text-xs font-bold text-blue-700 dark:text-blue-300 transition-colors cursor-pointer"
                     title="Abrir tu panel de entregas como Mensajero"
+                    aria-label="Abrir tu panel de entregas como Mensajero"
                   >
-                    <Bike className="w-3.5 h-3.5 text-blue-600" />
+                    <Bike className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span className="hidden md:inline">Rider App</span>
                   </Link>
                 )}
                 {user.role === 'ADMIN' && (
                   <Link
                     to="/admin"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80 h-9 px-3 text-xs font-bold text-emerald-700 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 h-9 px-2.5 sm:px-3 text-xs font-bold text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer"
                     title="Abrir el Centro de Control Admin"
+                    aria-label="Abrir el Centro de Control Admin"
                   >
-                    <LayoutDashboard className="w-3.5 h-3.5 text-emerald-600" />
+                    <LayoutDashboard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span className="hidden md:inline">Panel Admin</span>
                   </Link>
                 )}
                 <Link
                   to="/profile"
+                  title={user.name}
+                  aria-label={`Mi perfil (${user.name})`}
                   className={cn(
-                    'inline-flex items-center gap-2 rounded-xl border h-9 px-3 text-xs font-semibold transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1.5 sm:gap-2 rounded-xl border h-9 px-2 sm:px-3 text-xs font-semibold transition-colors cursor-pointer',
                     location.pathname === '/profile'
-                      ? 'border-orange-500 bg-orange-50 text-orange-700'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700',
+                      ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200',
                   )}
                 >
                   <UserAvatar
@@ -143,10 +147,12 @@ export function ClientLayout() {
                     name={user.name}
                     className="w-5 h-5 rounded-full shrink-0"
                     fallback={
-                      <UserIcon className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                      <UserIcon className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0" />
                     }
                   />
-                  <span className="max-w-[100px] truncate">{user.name}</span>
+                  <span className="hidden sm:inline max-w-[100px] truncate">
+                    {user.name}
+                  </span>
                   <span className="hidden sm:inline-block">
                     <RoleBadge role={user.role} />
                   </span>
@@ -156,7 +162,8 @@ export function ClientLayout() {
                   size="icon"
                   onClick={handleLogout}
                   title="Cerrar sesión"
-                  className="h-9 w-9 text-slate-500 hover:text-red-600 hover:bg-red-50"
+                  aria-label="Cerrar sesión"
+                  className="h-9 w-9 text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                 >
                   <LogOut className="w-4 h-4" />
                 </Button>
@@ -167,8 +174,8 @@ export function ClientLayout() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    leftIcon={<LogIn className="w-3.5 h-3.5 text-slate-500" />}
-                    className="text-slate-700 hover:text-orange-600 hover:bg-orange-50/70"
+                    leftIcon={<LogIn className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+                    className="px-2.5 sm:px-3 text-slate-700 dark:text-slate-200 hover:text-orange-600 hover:bg-orange-50/70 dark:hover:bg-orange-950/30"
                   >
                     Ingresar
                   </Button>
@@ -177,8 +184,8 @@ export function ClientLayout() {
                   <Button
                     variant="outline"
                     size="sm"
-                    leftIcon={<UserPlus className="w-3.5 h-3.5 text-orange-600" />}
-                    className="border-slate-200 hover:border-orange-300 hover:bg-orange-50/50 text-slate-800"
+                    leftIcon={<UserPlus className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />}
+                    className="border-slate-200 dark:border-slate-700 hover:border-orange-300 hover:bg-orange-50/50 text-slate-800 dark:text-slate-200"
                   >
                     Registro
                   </Button>
@@ -186,14 +193,14 @@ export function ClientLayout() {
               </div>
             )}
 
-            <div className="hidden sm:block h-5 w-px bg-slate-200" />
+            <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-800" />
 
             <Button
               variant="primary"
               size="sm"
               onClick={openDrawer}
-              leftIcon={<ShoppingBag className="w-4 h-4" />}
-              className="shadow-sm"
+              leftIcon={<ShoppingBag className="w-4 h-4 shrink-0" />}
+              className="shadow-sm px-2.5 sm:px-3"
             >
               <span className="hidden sm:inline">Carrito</span>
               <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/25 px-1.5 text-[11px] font-bold leading-none text-white">
@@ -233,7 +240,7 @@ export function ClientLayout() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 pb-16">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-16 min-w-0">
         <Outlet />
       </main>
 
@@ -247,11 +254,14 @@ export function ClientLayout() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 py-6">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
           <p>
-            © 2026 <strong>DeliveryPro</strong> — Licores, Cigarrillos, Quesos y Charcutería a Domicilio.
+            © 2026 <strong>DeliveryPro</strong> — Licores, Cigarrillos, Quesos y Charcutería a Domicilio ·{' '}
+            <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+              v{__APP_VERSION__}
+            </span>
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <Link to="/" className="hover:text-orange-600 cursor-pointer">
               Catálogo
             </Link>

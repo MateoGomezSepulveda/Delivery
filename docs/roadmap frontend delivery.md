@@ -381,7 +381,7 @@ delivery-frontend/
 ---
 
 ## 📱 FASE 9 — Pulido Rápido de Fallos Responsive Críticos en Web (Puente hacia React Native)
-**Duración estimada:** 3-5 días  
+**Duración estimada:** 3-5 días · **Estado:** ✅ **COMPLETADA (`v0.2.0`)**  
 **Objetivo:** Corregir únicamente los fallos responsive críticos detectados en la Web (`delivery-frontend/`) — garantizando que el **Panel Admin** (que permanece 100% en Web) y los accesos web de clientes operen sin desbordes ni bloqueos — para pasar de inmediato al desarrollo de la app nativa comercial `delivery-mobile/` en **React Native + Expo** ([roadmap mobile delivery.md](roadmap%20mobile%20delivery.md)).
 
 ### 🤔 Decisión Arquitectónica: Web Admin + App Nativa en React Native (Expo) para Play Store
@@ -402,11 +402,11 @@ delivery-frontend/
 *(Nota: el pendiente previo de `useSocket({ playRiderAlerts: isOnline })` en `DeliveryLayout.tsx` ya quedó implementado y probado en `FE · Repartidores` — 27 suites / 85 tests pasando).*
 
 ### ✅ Checklist Fase 9
-- [ ] **9.0** Verificación anti-overflow (`360px` / `390px`) sin desbordes horizontales bloqueantes en vistas críticas de Cliente y Admin.
-- [ ] **9.1** Tablas Admin (`overflow-x-auto`/tarjetas) y gráficas de `AdminDashboardPage` fluidas sin anchos fijos.
-- [ ] **9.1** `CartDrawer.tsx` (`w-full sm:max-w-md`), `viewport-fit=cover` en `index.html` y `ProfilePage.tsx` ordenado en acordeones/tabs móviles.
+- [x] **9.0** Verificación anti-overflow (`360px` / `390px`) sin desbordes horizontales bloqueantes en vistas críticas de Cliente y Admin.
+- [x] **9.1** Tablas Admin convertidas a **réplica 1-a-1 del Panel Admin de `delivery-mobile`** en `< 768px` (cabecera `Panel Admin` + Bottom Tab Bar de 6 pestañas, tarjetas operativas de Pedidos, Productos, Categorías con buscador, Cupones con switch rápido y Usuarios con chips de rol) + gráficas y KPIs fluidos en `AdminDashboardPage` mediante `useIsMobile(767)`.
+- [x] **9.1** `Drawer`/`CartDrawer.tsx` (`w-full sm:max-w-md` y tarjetas apiladas), `viewport-fit=cover` en `index.html`, `CategoryPills` sin scroll lateral (`flex-wrap`), catálogo de productos en **2 columnas en móvil (`grid-cols-2 lg:grid-cols-4`)** y `ProfilePage.tsx` ordenado en acordeones colapsables móviles con Dark Mode en pestañas.
 - [x] Montado `useSocket({ playRiderAlerts: isOnline })` en `DeliveryLayout.tsx` con verificación funcional (`FE · Repartidores`).
-- [ ] Validación rápida en navegador móvil/DevTools + `npm run lint`, `npm run test` y `npm run build` en verde para dar paso a **Mobile M0** (`delivery-mobile/`).
+- [x] Validación en navegador móvil/DevTools + `npm run lint`, `npm run typecheck`, `npm run test` (**29 suites / 92 tests Vitest**) y `npm run build` en verde (`v0.2.0`).
 
 ---
 

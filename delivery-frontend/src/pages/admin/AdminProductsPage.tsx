@@ -10,6 +10,7 @@ import {
   Search,
   Trash2,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   createProductApi,
@@ -22,6 +23,7 @@ import { uploadImageToS3Api } from '@/api/endpoints/uploads.api';
 import { extractErrorMessage } from '@/api/axios.client';
 import type { CreateProductPayload, Product } from '@/types/catalog.types';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { formatCurrency } from '@/utils/formatters';
 import {
   calculateUnitProfit,
@@ -78,6 +80,7 @@ function parseNonNegativeInteger(value: string, fallback = 0): number {
 
 export function AdminProductsPage() {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -259,237 +262,476 @@ export function AdminProductsPage() {
   const isAvailableEffective = numericStock > 0 && form.available;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="font-heading text-2xl font-extrabold">Productos</h2>
-          <p className="text-xs text-slate-500">
-            Administra el catálogo, imágenes en S3 y disponibilidad en tiempo real
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+            Productos{data?.meta?.total !== undefined ? ` (${data.meta.total})` : ''}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {isMobile
+              ? 'Precios, costos, stock y disponibilidad'
+              : 'Administra el catálogo, imágenes en S3 y disponibilidad en tiempo real'}
           </p>
         </div>
-        <Button onClick={openCreate} leftIcon={<Plus className="w-4 h-4" />}>
-          Nuevo producto
+        <Button
+          size={isMobile ? 'sm' : 'md'}
+          onClick={openCreate}
+          leftIcon={<Plus className="w-4 h-4" />}
+          className="shrink-0"
+        >
+          {isMobile ? 'Nuevo' : 'Nuevo producto'}
         </Button>
       </div>
 
-      {/* Buscador con debounce y filtro por categoría */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="sm:col-span-8">
-          <Input
-            placeholder="Buscar producto por nombre o descripción..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            leftIcon={<Search className="w-4 h-4" />}
-          />
-        </div>
-        <div className="sm:col-span-4">
-          <select
-            aria-label="Filtrar por categoría"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
-          >
-            <option value="">Todas las categorías</option>
-            {categories.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
-            <tr>
-              <th className="p-3">Producto</th>
-              <th className="p-3">Categoría</th>
-              <th className="p-3">Venta / Costo</th>
-              <th className="p-3">Ganancia Unit.</th>
-              <th className="p-3">Stock</th>
-              <th className="p-3">Estado</th>
-              <th className="p-3 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
-              <tr>
-                <td colSpan={7} className="p-6 text-center text-slate-500">
-                  Cargando...
-                </td>
-              </tr>
+      {/* Buscador y filtro por categoría (pills envueltos en móvil como delivery-mobile) */}
+      {isMobile ? (
+        <div className="space-y-2.5">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar producto..."
+              className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-9 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             )}
-            {!isLoading && (data?.data ?? []).length === 0 && (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-400">
-                  No se encontraron productos con los filtros actuales.
-                </td>
-              </tr>
-            )}
-            {(data?.data ?? []).map((p) => {
-              const stockState = getProductStockState(p);
-              const cost = p.costPrice ?? 0;
-              const { unitProfit, marginPercent } = calculateUnitProfit(
-                p.price,
-                cost,
-              );
+          </div>
 
-              return (
-                <tr
-                  key={p._id}
-                  className="border-b last:border-0 border-slate-100 dark:border-slate-800"
-                >
-                  <td className="p-3">
-                    <div className="flex items-center gap-3">
-                      {p.image ? (
-                        <img
-                          src={p.image}
-                          alt={p.name}
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src =
-                              'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=200&q=80';
-                          }}
-                          className="h-10 w-10 rounded-lg object-cover bg-slate-100 shrink-0"
-                        />
-                      ) : (
-                        <div className="h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <span className="font-semibold block truncate max-w-[220px]">
-                          {p.name}
-                        </span>
-                        {p.description && (
-                          <span className="text-xs text-slate-400 line-clamp-1 max-w-[220px]">
-                            {p.description}
-                          </span>
-                        )}
-                      </div>
+          {categories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('')}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  !categoryFilter
+                    ? 'bg-orange-600 border-orange-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                Todas
+              </button>
+              {categories.map((c) => {
+                const active = categoryFilter === c._id;
+                return (
+                  <button
+                    key={c._id}
+                    type="button"
+                    onClick={() => setCategoryFilter(active ? '' : c._id)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-orange-600 border-orange-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div className="sm:col-span-8">
+            <Input
+              placeholder="Buscar producto por nombre o descripción..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              leftIcon={<Search className="w-4 h-4" />}
+            />
+          </div>
+          <div className="sm:col-span-4">
+            <select
+              aria-label="Filtrar por categoría"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+            >
+              <option value="">Todas las categorías</option>
+              {categories.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {isMobile ? (
+        <div className="space-y-2.5">
+          {isLoading && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500">
+              Cargando...
+            </div>
+          )}
+          {!isLoading && (data?.data ?? []).length === 0 && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-400">
+              No se encontraron productos con los filtros actuales.
+            </div>
+          )}
+          {(data?.data ?? []).map((p) => {
+            const stockState = getProductStockState(p);
+            const cost = p.costPrice ?? 0;
+            const { unitProfit, marginPercent } = calculateUnitProfit(
+              p.price,
+              cost,
+            );
+
+            return (
+              <article
+                key={p._id}
+                className={`rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5 shadow-sm ${
+                  stockState.isOutOfStock
+                    ? 'bg-slate-50 dark:bg-slate-900/60'
+                    : 'bg-white dark:bg-slate-900'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  {p.image ? (
+                    <img
+                      src={p.image}
+                      alt={p.name}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src =
+                          'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=200&q=80';
+                      }}
+                      className={`h-14 w-14 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 ${
+                        stockState.isOutOfStock ? 'grayscale opacity-55' : ''
+                      }`}
+                    />
+                  ) : (
+                    <div className="h-14 w-14 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                      <Package className="w-5 h-5" />
                     </div>
-                  </td>
-                  <td className="p-3 text-slate-600 dark:text-slate-300">
-                    {catName(p)}
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    <span className="font-semibold block text-slate-900 dark:text-white">
-                      {formatCurrency(p.price)}
-                    </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Compra: {formatCurrency(cost)}
-                    </span>
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    <span
-                      className={`font-bold block ${
-                        unitProfit < 0
-                          ? 'text-red-600 dark:text-red-400'
-                          : unitProfit === 0
-                            ? 'text-slate-500'
-                            : 'text-emerald-600 dark:text-emerald-400'
+                  )}
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3
+                      className={`font-heading font-bold text-sm truncate ${
+                        stockState.isOutOfStock
+                          ? 'text-slate-400 dark:text-slate-500'
+                          : 'text-slate-900 dark:text-white'
                       }`}
                     >
-                      {unitProfit >= 0 ? '+' : ''}
-                      {formatCurrency(unitProfit)}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Margen {marginPercent}%
-                    </span>
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    {stockState.stock === 0 ? (
-                      <Badge
-                        variant="danger"
-                        icon={<AlertTriangle className="w-3 h-3" />}
+                      {p.name}
+                    </h3>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="neutral">{catName(p)}</Badge>
+                      {stockState.isOutOfStock ? (
+                        <Badge variant="danger">Agotado (0)</Badge>
+                      ) : stockState.isLowStock ? (
+                        <Badge variant="warning">
+                          Stock: {stockState.stock}
+                        </Badge>
+                      ) : (
+                        <Badge variant="success">
+                          Stock: {stockState.stock ?? '—'}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug tabular-nums">
+                      Venta{' '}
+                      <strong className="text-slate-900 dark:text-white">
+                        {formatCurrency(p.price)}
+                      </strong>{' '}
+                      · Costo {formatCurrency(cost)} ·{' '}
+                      <span
+                        className={
+                          unitProfit < 0
+                            ? 'text-red-600 dark:text-red-400 font-semibold'
+                            : 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                        }
                       >
-                        0 uds
-                      </Badge>
-                    ) : stockState.isLowStock ? (
-                      <Badge
-                        variant="warning"
-                        icon={<AlertTriangle className="w-3 h-3" />}
-                      >
-                        {stockState.stock} uds (bajo)
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="neutral"
-                        icon={<Package className="w-3 h-3" />}
-                      >
-                        {stockState.stock ?? 0} uds
-                      </Badge>
-                    )}
-                  </td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={!stockState.isOutOfStock}
-                        aria-label={`Cambiar disponibilidad de ${p.name}`}
-                        disabled={toggleAvailableMutation.isPending}
-                        onClick={() => {
-                          if (!p.available && (p.stock ?? 0) <= 0) {
-                            toast.warning(
-                              'Agrega unidades al stock antes de activar este producto',
-                            );
-                            openEdit(p);
-                            return;
-                          }
-                          toggleAvailableMutation.mutate({
-                            id: p._id,
-                            available: !p.available,
-                          });
-                        }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                        {unitProfit >= 0 ? '+' : ''}
+                        {formatCurrency(unitProfit)} ({marginPercent}%)
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!stockState.isOutOfStock}
+                      aria-label={`Cambiar disponibilidad de ${p.name}`}
+                      disabled={toggleAvailableMutation.isPending}
+                      onClick={() => {
+                        if (!p.available && (p.stock ?? 0) <= 0) {
+                          toast.warning(
+                            'Agrega unidades al stock antes de activar este producto',
+                          );
+                          openEdit(p);
+                          return;
+                        }
+                        toggleAvailableMutation.mutate({
+                          id: p._id,
+                          available: !p.available,
+                        });
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                        !stockState.isOutOfStock
+                          ? 'bg-emerald-500'
+                          : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
                           !stockState.isOutOfStock
-                            ? 'bg-emerald-500'
-                            : 'bg-slate-300 dark:bg-slate-700'
+                            ? 'translate-x-5'
+                            : 'translate-x-0'
                         }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
-                            !stockState.isOutOfStock
-                              ? 'translate-x-5'
-                              : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                      <Badge
-                        variant={!stockState.isOutOfStock ? 'success' : 'neutral'}
-                      >
-                        {!stockState.isOutOfStock ? 'Disponible' : 'Agotado'}
-                      </Badge>
-                    </div>
-                  </td>
-                  <td className="p-3">
-                    <div className="flex justify-end gap-1.5">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Editar"
-                        onClick={() => openEdit(p)}
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Eliminar"
-                        onClick={() => {
-                          if (window.confirm(`¿Eliminar "${p.name}"?`))
-                            deleteMutation.mutate(p._id);
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4 text-red-600" />
-                      </Button>
-                    </div>
+                      />
+                    </button>
+                    <span
+                      className={`text-xs font-semibold ${
+                        !stockState.isOutOfStock
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    >
+                      {!stockState.isOutOfStock
+                        ? 'Disponible'
+                        : 'Oculto / Agotado'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      title="Editar"
+                      aria-label={`Editar ${p.name}`}
+                      onClick={() => openEdit(p)}
+                      className="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:border-orange-300 hover:text-orange-600 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Eliminar"
+                      aria-label={`Eliminar ${p.name}`}
+                      onClick={() => {
+                        if (window.confirm(`¿Eliminar "${p.name}"?`))
+                          deleteMutation.mutate(p._id);
+                      }}
+                      className="h-9 w-9 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center hover:bg-red-100 dark:hover:bg-red-950/70 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="p-3">Producto</th>
+                <th className="p-3">Categoría</th>
+                <th className="p-3">Venta / Costo</th>
+                <th className="p-3">Ganancia Unit.</th>
+                <th className="p-3">Stock</th>
+                <th className="p-3">Estado</th>
+                <th className="p-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading && (
+                <tr>
+                  <td colSpan={7} className="p-6 text-center text-slate-500">
+                    Cargando...
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              )}
+              {!isLoading && (data?.data ?? []).length === 0 && (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-slate-400">
+                    No se encontraron productos con los filtros actuales.
+                  </td>
+                </tr>
+              )}
+              {(data?.data ?? []).map((p) => {
+                const stockState = getProductStockState(p);
+                const cost = p.costPrice ?? 0;
+                const { unitProfit, marginPercent } = calculateUnitProfit(
+                  p.price,
+                  cost,
+                );
+
+                return (
+                  <tr
+                    key={p._id}
+                    className="border-b last:border-0 border-slate-100 dark:border-slate-800"
+                  >
+                    <td className="p-3">
+                      <div className="flex items-center gap-3">
+                        {p.image ? (
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src =
+                                'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=200&q=80';
+                            }}
+                            className="h-10 w-10 rounded-lg object-cover bg-slate-100 shrink-0"
+                          />
+                        ) : (
+                          <div className="h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <span className="font-semibold block truncate max-w-[220px]">
+                            {p.name}
+                          </span>
+                          {p.description && (
+                            <span className="text-xs text-slate-400 line-clamp-1 max-w-[220px]">
+                              {p.description}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-3 text-slate-600 dark:text-slate-300">
+                      {catName(p)}
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span className="font-semibold block text-slate-900 dark:text-white">
+                        {formatCurrency(p.price)}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Compra: {formatCurrency(cost)}
+                      </span>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span
+                        className={`font-bold block ${
+                          unitProfit < 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : unitProfit === 0
+                              ? 'text-slate-500'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {unitProfit >= 0 ? '+' : ''}
+                        {formatCurrency(unitProfit)}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Margen {marginPercent}%
+                      </span>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      {stockState.stock === 0 ? (
+                        <Badge
+                          variant="danger"
+                          icon={<AlertTriangle className="w-3 h-3" />}
+                        >
+                          0 uds
+                        </Badge>
+                      ) : stockState.isLowStock ? (
+                        <Badge
+                          variant="warning"
+                          icon={<AlertTriangle className="w-3 h-3" />}
+                        >
+                          {stockState.stock} uds (bajo)
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="neutral"
+                          icon={<Package className="w-3 h-3" />}
+                        >
+                          {stockState.stock ?? 0} uds
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={!stockState.isOutOfStock}
+                          aria-label={`Cambiar disponibilidad de ${p.name}`}
+                          disabled={toggleAvailableMutation.isPending}
+                          onClick={() => {
+                            if (!p.available && (p.stock ?? 0) <= 0) {
+                              toast.warning(
+                                'Agrega unidades al stock antes de activar este producto',
+                              );
+                              openEdit(p);
+                              return;
+                            }
+                            toggleAvailableMutation.mutate({
+                              id: p._id,
+                              available: !p.available,
+                            });
+                          }}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                            !stockState.isOutOfStock
+                              ? 'bg-emerald-500'
+                              : 'bg-slate-300 dark:bg-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                              !stockState.isOutOfStock
+                                ? 'translate-x-5'
+                                : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                        <Badge
+                          variant={!stockState.isOutOfStock ? 'success' : 'neutral'}
+                        >
+                          {!stockState.isOutOfStock ? 'Disponible' : 'Agotado'}
+                        </Badge>
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Editar"
+                          onClick={() => openEdit(p)}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Eliminar"
+                          onClick={() => {
+                            if (window.confirm(`¿Eliminar "${p.name}"?`))
+                              deleteMutation.mutate(p._id);
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4 text-red-600" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {data && <PaginationBar meta={data.meta} onPageChange={setPage} />}
 
@@ -516,7 +758,7 @@ export function AdminProductsPage() {
           }}
         >
           {/* Barra compacta de Fotografía del Producto */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 flex items-center gap-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-14 w-14 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
               {previewUrl || form.image ? (
                 <img
@@ -533,7 +775,7 @@ export function AdminProductsPage() {
               )}
             </div>
 
-            <div className="flex-1 flex flex-wrap items-center gap-2">
+            <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
               <label
                 className={`inline-flex items-center gap-1.5 rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50 dark:bg-orange-950/40 px-3 py-2 text-xs font-bold text-orange-700 dark:text-orange-300 hover:bg-orange-100/80 transition-colors shrink-0 ${
                   uploading
@@ -588,7 +830,7 @@ export function AdminProductsPage() {
                   setForm({ ...form, image: e.target.value });
                   setPreviewUrl(e.target.value);
                 }}
-                className="flex-1 min-w-[180px] h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full sm:flex-1 sm:min-w-[180px] h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
               />
             </div>
           </div>

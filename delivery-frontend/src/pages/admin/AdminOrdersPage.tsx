@@ -5,18 +5,23 @@ import { toast } from 'sonner';
 import {
   AlertTriangle,
   Archive,
+  Banknote,
   Bike,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Clock,
   LayoutGrid,
   MapPin,
   PackageCheck,
+  Phone,
   RefreshCw,
   Search,
   TableProperties,
   Truck,
+  User as UserIcon,
+  XCircle,
 } from 'lucide-react';
 import {
   getAllOrdersAdminApi,
@@ -26,8 +31,9 @@ import {
 import { getAllUsersApi } from '@/api/endpoints/users.api';
 import { extractErrorMessage } from '@/api/axios.client';
 import type { OrderStatus } from '@/types/api.types';
-import type { Order } from '@/types/order.types';
+import type { Order, OrderUserPopulated } from '@/types/order.types';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -35,6 +41,29 @@ import { OrderStatusBadge, PaymentMethodBadge } from '@/components/ui/Badge';
 import { cn } from '@/utils/cn';
 
 type ViewMode = 'kanban' | 'table';
+type MobileOrdersFilterKey =
+  | 'TO_CONFIRM'
+  | 'CONFIRMED'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'ALL';
+
+const MOBILE_FILTER_TABS: { key: MobileOrdersFilterKey; label: string }[] = [
+  { key: 'TO_CONFIRM', label: 'Por confirmar' },
+  { key: 'CONFIRMED', label: 'Confirmados' },
+  { key: 'OUT_FOR_DELIVERY', label: 'En camino' },
+  { key: 'DELIVERED', label: 'Entregados' },
+  { key: 'ALL', label: 'Todos' },
+];
+
+function resolveOrderUser(
+  userField: Order['userId'] | Order['deliveryId'],
+): OrderUserPopulated | null {
+  if (userField && typeof userField === 'object' && '_id' in userField) {
+    return userField as OrderUserPopulated;
+  }
+  return null;
+}
 
 interface DispatchColumn {
   id: string;
@@ -240,7 +269,10 @@ function DispatchOrderCard({
 
 export function AdminOrdersPage() {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [viewMode, setViewMode] = useState<ViewMode>('kanban');
+  const [mobileFilter, setMobileFilter] =
+    useState<MobileOrdersFilterKey>('TO_CONFIRM');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('ALL');
   const [showClosedOrders, setShowClosedOrders] = useState(true);
@@ -362,6 +394,30 @@ export function AdminOrdersPage() {
     [filteredOrders],
   );
 
+  const mobileFilteredOrders = useMemo(() => {
+    const orders = data?.data ?? [];
+    if (mobileFilter === 'TO_CONFIRM') {
+      return orders.filter(
+        (o) =>
+          o.status === 'PAID' ||
+          (o.status === 'PENDING' && o.paymentMethod === 'CASH_ON_DELIVERY') ||
+          o.status === 'PENDING',
+      );
+    }
+    if (mobileFilter === 'CONFIRMED') {
+      return orders.filter(
+        (o) => o.status === 'CONFIRMED' || o.status === 'PREPARING',
+      );
+    }
+    if (mobileFilter === 'OUT_FOR_DELIVERY') {
+      return orders.filter((o) => o.status === 'OUT_FOR_DELIVERY');
+    }
+    if (mobileFilter === 'DELIVERED') {
+      return orders.filter((o) => o.status === 'DELIVERED');
+    }
+    return orders;
+  }, [data?.data, mobileFilter]);
+
   const handleTransition = (order: Order, status: OrderStatus) => {
     if (status === 'OUT_FOR_DELIVERY' && !order.deliveryId) {
       setPendingDispatchOrder(order);
@@ -372,92 +428,399 @@ export function AdminOrdersPage() {
   };
 
   return (
-    <div className="space-y-5 min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="font-heading text-2xl font-extrabold text-slate-900 dark:text-white">
-            Despacho de pedidos
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            Flujo directo sin cocina · Últimos 100 pedidos · actualización cada
-            20 s ({filteredOrders.length} mostrados)
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+    <div className="space-y-4 sm:space-y-5 min-w-0">
+      {isMobile ? (
+        <>
+          {/* Vista móvil replicada 1-a-1 de delivery-mobile/app/admin/index.tsx */}
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="min-w-0">
+              <h2 className="font-heading text-xl font-extrabold text-slate-900 dark:text-white">
+                Confirmación de Pedidos
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                Confirma pedidos al instante para enviarlos a los repartidores.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => setViewMode('kanban')}
-              aria-pressed={viewMode === 'kanban'}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                viewMode === 'kanban'
-                  ? 'bg-orange-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
+              onClick={() => refetch()}
+              disabled={isFetching}
+              aria-label="Actualizar pedidos"
+              className="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Tablero</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              aria-pressed={viewMode === 'table'}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-orange-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <TableProperties className="w-3.5 h-3.5" />
-              <span>Tabla</span>
+              <RefreshCw
+                className={cn('w-4 h-4', isFetching && 'animate-spin')}
+              />
             </button>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={isFetching}
-            onClick={() => refetch()}
-            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-          >
-            Actualizar
-          </Button>
-        </div>
-      </div>
+          {/* Píldoras de filtro envueltas (sin scroll lateral) */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {MOBILE_FILTER_TABS.map((tab) => {
+              const active = mobileFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setMobileFilter(tab.key)}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                    active
+                      ? 'bg-orange-600 border-orange-600 text-white shadow-sm'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
-      {/* Filtros de búsqueda y estado */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="sm:col-span-8">
-          <Input
-            placeholder="Buscar por #ID, cliente, correo o dirección..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            leftIcon={<Search className="w-4 h-4" />}
-          />
-        </div>
-        <div className="sm:col-span-4">
-          <select
-            aria-label="Filtrar por estado"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as OrderStatus | 'ALL')
-            }
-            className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 cursor-pointer"
-          >
-            <option value="ALL">Todos los estados</option>
-            {STATUS_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+          {isLoading ? (
+            <p className="text-sm text-slate-500 py-6 text-center">
+              Cargando pedidos...
+            </p>
+          ) : mobileFilteredOrders.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-2">
+              <div className="h-12 w-12 rounded-2xl bg-orange-50 dark:bg-orange-950/50 text-orange-600 mx-auto flex items-center justify-center">
+                <ClipboardList className="w-6 h-6" />
+              </div>
+              <p className="font-heading font-bold text-slate-900 dark:text-white">
+                No hay pedidos en esta sección
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {mobileFilter === 'TO_CONFIRM'
+                  ? 'Estás al día. Cuando entren pedidos nuevos aparecerán aquí automáticamente.'
+                  : 'Prueba con otro filtro para ver el historial de pedidos.'}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refetch()}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                Actualizar ahora
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {mobileFilteredOrders.map((order) => {
+                const shortId = order._id.slice(-6).toUpperCase();
+                const client = resolveOrderUser(order.userId);
+                const rider = resolveOrderUser(order.deliveryId);
+                const assignedRiderName = riderName(order);
+                const transitions = getAllowedOrderTransitions(
+                  order.status,
+                  order.paymentMethod ?? 'MERCADOPAGO',
+                );
+                const canConfirm = transitions.includes('CONFIRMED');
+                const canDispatch = transitions.includes('OUT_FOR_DELIVERY');
+                const canDeliver = transitions.includes('DELIVERED');
+                const canMarkPaid = transitions.includes('PAID');
+                const canCancel = transitions.includes('CANCELLED');
+                const isCash = order.paymentMethod === 'CASH_ON_DELIVERY';
+                const awaitingMpPayment =
+                  order.status === 'PENDING' && !isCash;
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Cargando pedidos...</p>
-      ) : viewMode === 'kanban' ? (
+                return (
+                  <article
+                    key={order._id}
+                    className={cn(
+                      'rounded-[20px] border bg-white dark:bg-slate-900 p-3.5 space-y-2.5 shadow-sm',
+                      canConfirm
+                        ? 'border-orange-300 dark:border-orange-700/80'
+                        : 'border-slate-200 dark:border-slate-800',
+                    )}
+                  >
+                    {/* Encabezado */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/orders/${order._id}`}
+                          className="font-heading text-base font-extrabold text-slate-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400 block"
+                        >
+                          Pedido #{shortId}
+                        </Link>
+                        {order.createdAt && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {formatDateTime(order.createdAt)}
+                          </p>
+                        )}
+                      </div>
+                      <OrderStatusBadge
+                        status={order.status}
+                        paymentMethod={order.paymentMethod}
+                      />
+                    </div>
+
+                    {/* Cliente y Dirección */}
+                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-2.5 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <UserIcon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          {client?.name || customerName(order)}
+                        </span>
+                        {client?.phone && (
+                          <a
+                            href={`tel:${client.phone}`}
+                            className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-orange-600 dark:text-orange-400"
+                          >
+                            <Phone className="w-3 h-3 shrink-0" />
+                            <span>{client.phone}</span>
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-start gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" />
+                        <span className="text-xs text-slate-600 dark:text-slate-300 leading-snug line-clamp-2">
+                          {order.address || 'Sin dirección'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Productos */}
+                    {order.items?.length > 0 && (
+                      <div className="space-y-1">
+                        {order.items.map((item, idx) => (
+                          <div
+                            key={`${order._id}-${idx}`}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                              {item.quantity}x {item.name}
+                            </span>
+                            <span className="font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                              {formatCurrency(item.price * item.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Pago + Total */}
+                    <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 flex items-center justify-between gap-2">
+                      <PaymentMethodBadge
+                        method={order.paymentMethod}
+                        paymentStatus={order.paymentStatus}
+                        compact
+                      />
+                      <span className="font-heading text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">
+                        {formatCurrency(order.total)}
+                      </span>
+                    </div>
+
+                    {isCash && order.cashAmountGiven ? (
+                      <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-2.5 py-2 flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <Banknote className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Paga con {formatCurrency(order.cashAmountGiven)} ·
+                          Vueltas {formatCurrency(order.changeDue ?? 0)}
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {assignedRiderName ? (
+                      <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/80 dark:bg-blue-950/30 px-2.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                        <Bike className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          Repartidor: {assignedRiderName}
+                          {rider?.phone ? ` · ${rider.phone}` : ''}
+                        </span>
+                      </div>
+                    ) : order.status === 'CONFIRMED' ||
+                      order.status === 'PREPARING' ? (
+                      <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/80 dark:bg-blue-950/30 px-2.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Publicado en bolsa de repartidores · Esperando
+                          mensajero
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {awaitingMpPayment && (
+                      <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 px-2.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Esperando confirmación de pago en MercadoPago
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Acciones rápidas estilo Mobile */}
+                    {(canConfirm ||
+                      canDispatch ||
+                      canDeliver ||
+                      canMarkPaid ||
+                      canCancel) && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {canConfirm && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={mutation.isPending}
+                            onClick={() => handleTransition(order, 'CONFIRMED')}
+                            leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                            className="flex-1"
+                          >
+                            Confirmar y Enviar
+                          </Button>
+                        )}
+                        {!canConfirm && canMarkPaid && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={mutation.isPending}
+                            onClick={() => handleTransition(order, 'PAID')}
+                            leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                            className="flex-1"
+                          >
+                            Marcar pagado
+                          </Button>
+                        )}
+                        {canDispatch && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={mutation.isPending}
+                            onClick={() =>
+                              handleTransition(order, 'OUT_FOR_DELIVERY')
+                            }
+                            leftIcon={<Truck className="w-4 h-4" />}
+                            className="flex-1"
+                          >
+                            Despachar
+                          </Button>
+                        )}
+                        {canDeliver && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={mutation.isPending}
+                            onClick={() => handleTransition(order, 'DELIVERED')}
+                            leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                            className="flex-1"
+                          >
+                            Entregado
+                          </Button>
+                        )}
+                        {canCancel && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={mutation.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `¿Cancelar el pedido #${shortId}? El stock será restaurado.`,
+                                )
+                              ) {
+                                handleTransition(order, 'CANCELLED');
+                              }
+                            }}
+                            leftIcon={
+                              <XCircle className="w-3.5 h-3.5 text-red-600" />
+                            }
+                            className="text-red-600 border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/30"
+                          >
+                            Cancelar
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-heading text-2xl font-extrabold text-slate-900 dark:text-white">
+                Despacho de pedidos
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Flujo directo sin cocina · Últimos 100 pedidos · actualización
+                cada 20 s ({filteredOrders.length} mostrados)
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('kanban')}
+                  aria-pressed={viewMode === 'kanban'}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    viewMode === 'kanban'
+                      ? 'bg-orange-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Tablero</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  aria-pressed={viewMode === 'table'}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    viewMode === 'table'
+                      ? 'bg-orange-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <TableProperties className="w-3.5 h-3.5" />
+                  <span>Tabla</span>
+                </button>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={isFetching}
+                onClick={() => refetch()}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                Actualizar
+              </Button>
+            </div>
+          </div>
+
+          {/* Filtros de búsqueda y estado */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-8">
+              <Input
+                placeholder="Buscar por #ID, cliente, correo o dirección..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                leftIcon={<Search className="w-4 h-4" />}
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <select
+                aria-label="Filtrar por estado"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as OrderStatus | 'ALL')
+                }
+                className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 cursor-pointer"
+              >
+                <option value="ALL">Todos los estados</option>
+                {STATUS_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {isLoading ? (
+            <p className="text-sm text-slate-500">Cargando pedidos...</p>
+          ) : viewMode === 'kanban' ? (
         <div className="space-y-5">
           {/* Flujo activo en 4 columnas responsivas (SIN scroll horizontal) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
@@ -720,6 +1083,8 @@ export function AdminOrdersPage() {
             )}
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* Modal para asignar repartidor o confirmar despacho sin repartidor */}

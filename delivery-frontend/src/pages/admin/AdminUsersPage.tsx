@@ -10,6 +10,7 @@ import {
   MailCheck,
   Phone,
   Search,
+  Shield,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import type {
 } from '@/types/delivery.types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge, RoleBadge } from '@/components/ui/Badge';
@@ -66,6 +68,7 @@ function getProfileUserId(profile: DeliveryProfile): string {
 
 export function AdminUsersPage() {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const currentUser = useAuthStore((s) => s.user);
   const avatarsByUserId = useAuthStore((s) => s.avatarsByUserId);
   const [page, setPage] = useState(1);
@@ -212,15 +215,16 @@ export function AdminUsersPage() {
   }, [allUsers, activeTab]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-heading text-2xl font-extrabold">
-            Usuarios y roles
+          <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+            {isMobile ? 'Usuarios y Repartidores' : 'Usuarios y roles'}
           </h2>
-          <p className="text-xs text-slate-500">
-            Gestiona cuentas, solicitudes de repartidor, teléfonos y estado de
-            verificación
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {isMobile
+              ? 'Gestiona roles y aprueba solicitudes de repartidores'
+              : 'Gestiona cuentas, solicitudes de repartidor, teléfonos y estado de verificación'}
           </p>
         </div>
         <div className="w-full sm:w-72">
@@ -228,7 +232,7 @@ export function AdminUsersPage() {
             placeholder={
               activeTab === 'PENDING_RIDERS'
                 ? 'Buscar por nombre, correo o placa...'
-                : 'Buscar por nombre o correo...'
+                : 'Buscar por nombre, correo o celular...'
             }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -238,7 +242,7 @@ export function AdminUsersPage() {
       </div>
 
       {/* Pestañas de filtro rápido y solicitudes de repartidor */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {[
           { key: 'ALL' as const, label: 'Todos' },
           {
@@ -254,10 +258,10 @@ export function AdminUsersPage() {
             type="button"
             onClick={() => setActiveTab(tab.key)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer',
+              'inline-flex items-center gap-1.5 rounded-full sm:rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold sm:font-bold transition-colors cursor-pointer',
               activeTab === tab.key
                 ? 'bg-orange-600 text-white shadow-sm'
-                : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
+                : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800',
             )}
           >
             {tab.key === 'PENDING_RIDERS' && <Bike className="w-3.5 h-3.5" />}
@@ -267,153 +271,391 @@ export function AdminUsersPage() {
       </div>
 
       {activeTab === 'PENDING_RIDERS' ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="p-3">Postulante</th>
-                <th className="p-3">Vehículo y placa</th>
-                <th className="p-3">Contacto</th>
-                <th className="p-3">Solicitud</th>
-                <th className="p-3 text-right">Decisión</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoadingProfiles && (
+        isMobile ? (
+          <div className="space-y-2.5">
+            {isLoadingProfiles && (
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500">
+                Cargando solicitudes de repartidor...
+              </div>
+            )}
+            {!isLoadingProfiles && filteredPendingProfiles.length === 0 && (
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-400">
+                No hay solicitudes de repartidor pendientes.
+              </div>
+            )}
+            {filteredPendingProfiles.map((profile) => {
+              const applicant = getPopulatedApplicant(profile);
+              const applicantId = getProfileUserId(profile);
+              const applicantName = applicant?.name || 'Postulante';
+              const applicantEmail = applicant?.email || applicantId;
+              const plateLabel =
+                profile.licensePlate || profile.plate || 'Sin placa';
+
+              return (
+                <article
+                  key={profile._id}
+                  className="rounded-2xl border border-amber-300 dark:border-amber-800/70 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 shadow-sm"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                      {profile.vehicleType === 'CAR' ? (
+                        <Car className="w-5 h-5" />
+                      ) : (
+                        <Bike className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-heading font-bold text-sm text-slate-900 dark:text-white truncate">
+                        {applicantName}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {applicantEmail}
+                      </p>
+                      <p className="text-xs font-bold text-orange-600 dark:text-orange-400 mt-0.5">
+                        Vehículo: {profile.vehicleType} · Placa {plateLabel}
+                      </p>
+                    </div>
+                    <Badge variant="warning">Pendiente</Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={reviewProfileMutation.isPending}
+                      onClick={() =>
+                        reviewProfileMutation.mutate({
+                          profileId: profile._id,
+                          status: 'APPROVED',
+                        })
+                      }
+                      leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                    >
+                      Aprobar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reviewProfileMutation.isPending}
+                      onClick={() => {
+                        setRejectingProfile(profile);
+                        setRejectionReason('');
+                      }}
+                      leftIcon={
+                        <XCircle className="w-3.5 h-3.5 text-red-600" />
+                      }
+                      className="text-red-600 border-red-200 dark:border-red-900/60"
+                    >
+                      Rechazar
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <td colSpan={5} className="p-6 text-center text-slate-500">
-                    Cargando solicitudes de repartidor...
-                  </td>
+                  <th className="p-3">Postulante</th>
+                  <th className="p-3">Vehículo y placa</th>
+                  <th className="p-3">Contacto</th>
+                  <th className="p-3">Solicitud</th>
+                  <th className="p-3 text-right">Decisión</th>
                 </tr>
-              )}
-              {!isLoadingProfiles && filteredPendingProfiles.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="p-8 text-center text-slate-400">
-                    No hay solicitudes de repartidor pendientes.
-                  </td>
-                </tr>
-              )}
-              {filteredPendingProfiles.map((profile) => {
-                const applicant = getPopulatedApplicant(profile);
-                const applicantId = getProfileUserId(profile);
-                const applicantName = applicant?.name || 'Postulante';
-                const applicantEmail = applicant?.email || applicantId;
-                const applicantPhone =
-                  profile.phone || applicant?.phone || 'Sin teléfono';
-                const plateLabel =
-                  profile.licensePlate || profile.plate || 'Sin placa';
-
-                return (
-                  <tr
-                    key={profile._id}
-                    className="border-b last:border-0 border-slate-100 dark:border-slate-800"
-                  >
-                    <td className="p-3">
-                      <div className="flex items-center gap-3">
-                        <UserAvatar
-                          src={
-                            applicant?.avatarUrl || avatarsByUserId[applicantId]
-                          }
-                          name={applicantName}
-                          className="h-10 w-10 rounded-xl shrink-0"
-                          imgClassName="border border-slate-200 dark:border-slate-700"
-                          fallbackClassName="text-xs"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-semibold truncate">
-                            {applicantName}
-                          </p>
-                          <p className="text-xs text-slate-500 truncate">
-                            {applicantEmail}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="p-3">
-                      <div className="space-y-1">
-                        <div className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
-                          {profile.vehicleType === 'CAR' ? (
-                            <Car className="w-4 h-4 text-blue-600" />
-                          ) : (
-                            <Bike className="w-4 h-4 text-blue-600" />
-                          )}
-                          <span>{VEHICLE_LABELS[profile.vehicleType]}</span>
-                        </div>
-                        <p className="text-xs text-slate-500 font-mono">
-                          Placa: {plateLabel}
-                        </p>
-                      </div>
-                    </td>
-
-                    <td className="p-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                          <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>{applicantPhone}</span>
-                        </div>
-                        {applicant?.isEmailVerified ? (
-                          <Badge variant="success">
-                            <MailCheck className="w-3 h-3 mr-1 inline" />
-                            Correo verificado
-                          </Badge>
-                        ) : (
-                          <Badge variant="neutral">
-                            <Clock className="w-3 h-3 mr-1 inline" />
-                            Sin verificar
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="p-3">
-                      <div className="space-y-1">
-                        <Badge variant="warning">Pendiente</Badge>
-                        {profile.createdAt && (
-                          <p className="text-[11px] text-slate-500">
-                            {formatDateTime(profile.createdAt)}
-                          </p>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="p-3">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={reviewProfileMutation.isPending}
-                          onClick={() =>
-                            reviewProfileMutation.mutate({
-                              profileId: profile._id,
-                              status: 'APPROVED',
-                            })
-                          }
-                          leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                        >
-                          Aprobar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={reviewProfileMutation.isPending}
-                          onClick={() => {
-                            setRejectingProfile(profile);
-                            setRejectionReason('');
-                          }}
-                          leftIcon={
-                            <XCircle className="w-3.5 h-3.5 text-red-600" />
-                          }
-                        >
-                          Rechazar
-                        </Button>
-                      </div>
+              </thead>
+              <tbody>
+                {isLoadingProfiles && (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-slate-500">
+                      Cargando solicitudes de repartidor...
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                )}
+                {!isLoadingProfiles && filteredPendingProfiles.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                      No hay solicitudes de repartidor pendientes.
+                    </td>
+                  </tr>
+                )}
+                {filteredPendingProfiles.map((profile) => {
+                  const applicant = getPopulatedApplicant(profile);
+                  const applicantId = getProfileUserId(profile);
+                  const applicantName = applicant?.name || 'Postulante';
+                  const applicantEmail = applicant?.email || applicantId;
+                  const applicantPhone =
+                    profile.phone || applicant?.phone || 'Sin teléfono';
+                  const plateLabel =
+                    profile.licensePlate || profile.plate || 'Sin placa';
+
+                  return (
+                    <tr
+                      key={profile._id}
+                      className="border-b last:border-0 border-slate-100 dark:border-slate-800"
+                    >
+                      <td className="p-3">
+                        <div className="flex items-center gap-3">
+                          <UserAvatar
+                            src={
+                              applicant?.avatarUrl ||
+                              avatarsByUserId[applicantId]
+                            }
+                            name={applicantName}
+                            className="h-10 w-10 rounded-xl shrink-0"
+                            imgClassName="border border-slate-200 dark:border-slate-700"
+                            fallbackClassName="text-xs"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate">
+                              {applicantName}
+                            </p>
+                            <p className="text-xs text-slate-500 truncate">
+                              {applicantEmail}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="p-3">
+                        <div className="space-y-1">
+                          <div className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                            {profile.vehicleType === 'CAR' ? (
+                              <Car className="w-4 h-4 text-blue-600" />
+                            ) : (
+                              <Bike className="w-4 h-4 text-blue-600" />
+                            )}
+                            <span>{VEHICLE_LABELS[profile.vehicleType]}</span>
+                          </div>
+                          <p className="text-xs text-slate-500 font-mono">
+                            Placa: {plateLabel}
+                          </p>
+                        </div>
+                      </td>
+
+                      <td className="p-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>{applicantPhone}</span>
+                          </div>
+                          {applicant?.isEmailVerified ? (
+                            <Badge variant="success">
+                              <MailCheck className="w-3 h-3 mr-1 inline" />
+                              Correo verificado
+                            </Badge>
+                          ) : (
+                            <Badge variant="neutral">
+                              <Clock className="w-3 h-3 mr-1 inline" />
+                              Sin verificar
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="p-3">
+                        <div className="space-y-1">
+                          <Badge variant="warning">Pendiente</Badge>
+                          {profile.createdAt && (
+                            <p className="text-[11px] text-slate-500">
+                              {formatDateTime(profile.createdAt)}
+                            </p>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="p-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={reviewProfileMutation.isPending}
+                            onClick={() =>
+                              reviewProfileMutation.mutate({
+                                profileId: profile._id,
+                                status: 'APPROVED',
+                              })
+                            }
+                            leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                          >
+                            Aprobar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={reviewProfileMutation.isPending}
+                            onClick={() => {
+                              setRejectingProfile(profile);
+                              setRejectionReason('');
+                            }}
+                            leftIcon={
+                              <XCircle className="w-3.5 h-3.5 text-red-600" />
+                            }
+                          >
+                            Rechazar
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : isMobile ? (
+        <div className="space-y-2.5">
+          {isLoading && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500">
+              Cargando...
+            </div>
+          )}
+          {!isLoading && visibleUsers.length === 0 && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-400">
+              No se encontraron usuarios en esta vista.
+            </div>
+          )}
+          {visibleUsers.map((u) => {
+            const isSelf = u._id === currentUser?._id;
+            const pendingProfile = pendingProfileByUserId.get(u._id);
+            return (
+              <article
+                key={u._id}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 shadow-sm"
+              >
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUserProfile(u)}
+                    title={`Ver perfil y foto de ${u.name}`}
+                    className="rounded-full shrink-0 focus:outline-none focus:ring-2 focus:ring-orange-500/40 transition-opacity hover:opacity-90 cursor-pointer"
+                  >
+                    <UserAvatar
+                      src={u.avatarUrl || avatarsByUserId[u._id]}
+                      name={u.name}
+                      className="h-11 w-11 rounded-full shrink-0"
+                      imgClassName="border border-slate-200 dark:border-slate-700"
+                      fallbackClassName="text-sm"
+                    />
+                  </button>
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUserProfile(u)}
+                        className="font-heading font-bold text-sm truncate text-left text-slate-900 dark:text-white hover:text-orange-600 transition-colors cursor-pointer"
+                      >
+                        {u.name}
+                      </button>
+                      <RoleBadge role={u.role} />
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {u.email}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2.5 pt-0.5 text-[11px]">
+                      {u.phone && (
+                        <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                          <Phone className="w-3 h-3 shrink-0" />
+                          <span>{u.phone}</span>
+                        </span>
+                      )}
+                      {u.isEmailVerified && (
+                        <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                          <MailCheck className="w-3 h-3 shrink-0" />
+                          <span>Verificado</span>
+                        </span>
+                      )}
+                      {pendingProfile && (
+                        <Badge variant="warning">Solicitud Rider</Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {!isSelf && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                    <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <Shield className="w-3.5 h-3.5 shrink-0" />
+                      <span>Rol:</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {ROLES.map((r) => {
+                        const active = u.role === r;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            disabled={active || roleMutation.isPending}
+                            onClick={() =>
+                              roleMutation.mutate({ id: u._id, role: r })
+                            }
+                            className={cn(
+                              'rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer disabled:cursor-default',
+                              active
+                                ? 'bg-orange-50 dark:bg-orange-950/50 border-orange-500 text-orange-700 dark:text-orange-300'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-300',
+                            )}
+                          >
+                            {r}
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        title="Eliminar"
+                        aria-label={`Eliminar a ${u.name}`}
+                        onClick={() => {
+                          if (window.confirm(`¿Eliminar a ${u.name}?`))
+                            deleteMutation.mutate(u._id);
+                        }}
+                        className="h-7 w-7 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {pendingProfile && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={reviewProfileMutation.isPending}
+                      onClick={() =>
+                        reviewProfileMutation.mutate({
+                          profileId: pendingProfile._id,
+                          status: 'APPROVED',
+                        })
+                      }
+                      leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                    >
+                      Aprobar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reviewProfileMutation.isPending}
+                      onClick={() => {
+                        setRejectingProfile(pendingProfile);
+                        setRejectionReason('');
+                      }}
+                      leftIcon={
+                        <XCircle className="w-3.5 h-3.5 text-red-600" />
+                      }
+                      className="text-red-600 border-red-200 dark:border-red-900/60"
+                    >
+                      Rechazar
+                    </Button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
@@ -719,8 +961,8 @@ export function AdminUsersPage() {
                 </h3>
                 <RoleBadge role={selectedUserProfile.role} />
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5">
-                <Mail className="w-3.5 h-3.5" />
+              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5 break-all">
+                <Mail className="w-3.5 h-3.5 shrink-0" />
                 <span>{selectedUserProfile.email}</span>
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5">

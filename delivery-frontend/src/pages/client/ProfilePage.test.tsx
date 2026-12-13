@@ -183,4 +183,44 @@ describe('ProfilePage Browser Notifications (Bug #6)', () => {
     ).toBeInTheDocument();
     expect(useAuthStore.getState().user?.role).toBe('CLIENT');
   });
+
+  it('uses collapsible accordions on mobile viewports (< 768px) to avoid long vertical scroll', async () => {
+    const user = userEvent.setup();
+    const originalMatchMedia = window.matchMedia;
+    mockGetNotificationPermission.mockReturnValue('granted');
+
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockReturnValue({
+        matches: true,
+        media: '(max-width: 767px)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    });
+
+    try {
+      renderProfile();
+
+      // Personal Info starts open on mobile while Security & Notifications start collapsed
+      expect(screen.getByLabelText(/nombre completo/i)).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /probar notificación/i }),
+      ).not.toBeInTheDocument();
+
+      // Tapping Notifications accordion reveals the test notification button
+      await user.click(
+        screen.getByRole('button', { name: /notificaciones de tu pedido/i }),
+      );
+      expect(
+        screen.getByRole('button', { name: /probar notificación/i }),
+      ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });
