@@ -91,8 +91,8 @@ jobs:
     - name: 🏗️ Build Producción (Vite + PWA)
       run: npm run build
       env:
-        VITE_API_URL: https://api.delivery.com/api/v1
-        VITE_WS_URL: https://api.delivery.com
+        VITE_API_URL: https://api.deliveryproo.com/api/v1
+        VITE_WS_URL: https://api.deliveryproo.com
 
     - name: 🎭 Instalar Playwright Chromium
       run: npx playwright install --with-deps chromium

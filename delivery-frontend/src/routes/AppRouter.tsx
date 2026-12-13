@@ -59,6 +59,16 @@ const MyOrdersPage = lazy(() =>
 const OrderDetailPage = lazy(() =>
   import('@/pages/client/OrderDetailPage').then(pickExport('OrderDetailPage')),
 );
+const PrivacyPolicyPage = lazy(() =>
+  import('@/pages/legal/PrivacyPolicyPage').then(
+    pickExport('PrivacyPolicyPage'),
+  ),
+);
+const DeleteAccountPage = lazy(() =>
+  import('@/pages/legal/DeleteAccountPage').then(
+    pickExport('DeleteAccountPage'),
+  ),
+);
 
 const RiderAvailableOrdersPage = lazy(() =>
   import('@/pages/delivery/RiderAvailableOrdersPage').then(
@@ -136,6 +146,8 @@ export function AppRouter() {
           <Route element={<ClientLayout />}>
             <Route path="/" element={<CatalogPage />} />
             <Route path="/payments/:status" element={<PaymentResultPage />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/delete-account" element={<DeleteAccountPage />} />
 
             {/* Rutas Protegidas de Usuario Autenticado */}
             <Route element={<ProtectedRoute />}>

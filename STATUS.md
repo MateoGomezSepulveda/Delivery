@@ -1,8 +1,12 @@
 # Estado del Proyecto
 
-**Última actualización:** 12 de Diciembre de 2026
+**Última actualización:** 13 de Diciembre de 2026
 
 ## Última Tarea / Contexto Actual
+- **[COMPLETADA ✅] Frontend Fase 10 — Despliegue Web a Producción en AWS (`https://deliveryproo.com` y `https://www.deliveryproo.com`) + URLs Legales Públicas (`/privacy` y `/delete-account`) + CI/CD (`.github/workflows/deploy-frontend.yml`)**:
+  - **Preparación Productiva, Seguridad DEV y Páginas Legales (`delivery-frontend/.env.production`, `LoginPage.tsx`, `users.api.ts`, `PrivacyPolicyPage.tsx`, `DeleteAccountPage.tsx`, `AppRouter.tsx`, `ClientLayout.tsx`, `LegalPages.test.tsx`, `.github/workflows/ci.yml`):** Configurado `.env.production` apuntando a `https://api.deliveryproo.com/api/v1`, `https://api.deliveryproo.com` y `VITE_GOOGLE_CLIENT_ID`; envuelto el recuadro *"Modo Desarrollo — Usar Admin"* en `LoginPage.tsx` con `import.meta.env.DEV` (verificado: `0` rastros en `dist/assets/*.js`); creadas las rutas públicas obligatorias para Google Play Store y Meta OAuth (`/privacy` y `/delete-account` conectada a `DELETE /api/v1/users/me` vía `deleteMyAccountApi`) bajo `ui-ux-pro-max` con enlaces en el footer y 3 tests nuevos (**28 suites / 88 tests Vitest pasando**, ESLint 0, Typecheck 0 y `vite build` OK).
+  - **Infraestructura AWS S3 + CloudFront + Route 53 (`~USD 0/mes` Plan Gratuito):** Creado bucket S3 privado `delivery-frontend-mateo-2026` (bloqueo público ON), corregido el CNAME de `delivery-cdn` a `cdn.deliveryproo.com`, creada la distribución CloudFront `delivery-web-cdn` con OAC, certificado ACM Wildcard (`deliveryproo.com` y `www.deliveryproo.com`), objeto raíz `index.html`, respuestas SPA `403/404 → /index.html (200)` y registros Alias `A` en Route 53 (`deliveryproo.com` y `www.deliveryproo.com`).
+  - **CI/CD Frontend y Validación en Vivo (`.github/workflows/deploy-frontend.yml`):** Política IAM *least-privilege* `DeliveryFrontendDeploy` en `delivery-deployer`, secreto `CLOUDFRONT_WEB_DISTRIBUTION_ID` en GitHub y pipeline automático (`lint → typecheck → test → vite build → s3 sync 2-pasos immutable/no-cache → cloudfront create-invalidation → smoke test`). Validado en vivo (`200 OK` en `/`, `www`, `/privacy`, `/delete-account`, `/admin/orders`, `manifest.webmanifest`, caché `immutable` en `/assets/*.js`) y probado íntegramente en navegador real.
 - **[COMPLETADA ✅] Backend Fase 7 (Despliegue a Producción en AWS ECS Fargate + Observabilidad + CI/CD en `https://api.deliveryproo.com` y `https://cdn.deliveryproo.com`) + Roadmaps de Despliegue Frontend (`FE Fase 10`) y Mobile (`Mobile M8`)**:
   - **Infraestructura Productiva AWS Activa (`us-east-1`, Cuenta `210037055290`, Dominio `deliveryproo.com`):**
     - **Route 53 & ACM Wildcard SSL (`us-east-1`):** Dominio `deliveryproo.com` registrado y certificado SSL Wildcard emitido (`deliveryproo.com` + `*.deliveryproo.com`).
@@ -173,9 +177,9 @@
 - **WebSockets (`EventsGateway`) en ECS:** `cors.origin` restringido a `ALLOWED_ORIGINS`, `RedisIoAdapter` integrado y Target Group `delivery-backend-tg` ya tiene stickiness habilitado; al activar Auto Scaling (>1 réplica) asegurar `SOCKET_REDIS_ADAPTER_ENABLED=true`.
 
 ## Siguiente Paso
-1. **FE Fase 10 — Despliegue Web en AWS (`https://deliveryproo.com` y `https://www.deliveryproo.com`):** Preparar `.env.production`, ocultar helper DEV en `LoginPage.tsx`, publicar rutas legales `/privacy` y `/delete-account`, crear bucket S3 privado `delivery-frontend-prod` + CloudFront OAC (`delivery-web-cdn`) + Route 53 Alias + `.github/workflows/deploy-frontend.yml` *(y cierre rápido de FE Fase 9 responsive si aplica)*.
-2. **Swap de AWS SES en Secrets Manager (30 seg al aprobar AWS salida de Sandbox):** Actualizar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `MAIL_FROM` en `delivery/production/env`.
-3. **Mobile `M7` / `M8` — Compliance y Lanzamiento Play Store (`.aab`):** Conectar FCM (`google-services.json` + `FIREBASE_SERVICE_ACCOUNT_JSON`), `DELETE /users/me` UI, GPS Foreground Service, `SHA-1`/`SHA-256`, EAS Build `.apk`/`.aab` y Prueba Cerrada (12 testers × 14 días).
+1. **Swap de AWS SES en Secrets Manager (30 seg al aprobar AWS salida de Sandbox):** Actualizar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `MAIL_FROM` en `delivery/production/env`.
+2. **FE Fase 9 (Pulido Rápido Responsive Web — 3–5 días, opcional antes o en paralelo con Mobile):** Auditoría anti-overflow (`360px`/`390px`) en tablas/gráficas Admin, `CartDrawer` y `ProfilePage`.
+3. **Mobile `M5`/`M6`/`M7`/`M8` — Compliance y Lanzamiento Play Store (`.aab`):** Conectar FCM (`google-services.json` + `FIREBASE_SERVICE_ACCOUNT_JSON`), botón in-app `DELETE /users/me` en `profile.tsx` (URLs web `https://deliveryproo.com/privacy` y `/delete-account` ya en vivo ✅), GPS Foreground Service, `SHA-1`/`SHA-256`, EAS Build `.apk`/`.aab` y Prueba Cerrada (12 testers × 14 días).
 4. **Fase 8 Backend (Opcional):** Kubernetes (EKS + Helm Charts).
 
 ---
@@ -188,4 +192,4 @@
 - [x] **Archivos de entorno separados**: `.env.development`, `.env.staging`, `.env.production` + `.example`.
 
 ## 🛠 Estado Actual
-Las **Fases 0 a 7 del Backend están 100% completadas** (**21 suites / 236 tests unitarios + 7 E2E**, API en producción en `https://api.deliveryproo.com`, CDN en `https://cdn.deliveryproo.com`, Auto Scaling, CloudWatch Alarmas + SNS, AWS SES solicitado y CI/CD `.github/workflows/deploy.yml` activo). Listo para ejecutar **FE Fase 10** (`https://deliveryproo.com`) y **Mobile M7/M8** (Play Store `.aab`).
+**Backend (Fases 0–7) y Frontend Web (Fases 0–8 + Fase 10) están 100% EN VIVO en producción sobre AWS** (`https://deliveryproo.com`, `https://www.deliveryproo.com`, `https://api.deliveryproo.com`, `https://cdn.deliveryproo.com`), ambos con pipelines automáticos CI/CD en GitHub Actions (`deploy.yml` y `deploy-frontend.yml`), **21 suites / 236 tests Backend + 7 E2E** y **28 suites / 88 tests Frontend**. Siguiente enfoque: **FE Fase 9** (pulido responsive) y cierre de **Mobile `M5`–`M8`** hacia Google Play Store (`.aab`).

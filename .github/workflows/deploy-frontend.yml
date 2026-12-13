@@ -1,0 +1,107 @@
+name: Deploy Frontend to AWS S3 + CloudFront
+
+on:
+  push:
+    branches: ['master']
+    paths:
+      - 'delivery-frontend/**'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  S3_BUCKET: delivery-frontend-mateo-2026
+
+jobs:
+  build-and-test:
+    name: Lint, Typecheck, Tests & Vite Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./delivery-frontend
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: ./delivery-frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Typecheck (TypeScript)
+        run: npm run typecheck
+
+      - name: Tests unitarios (Vitest)
+        run: npm run test
+
+      - name: Build de producción (Vite)
+        run: npm run build
+
+      - name: Guardar artefacto dist/
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: delivery-frontend/dist
+          retention-days: 1
+
+  deploy:
+    name: Sync S3 & Invalidate CloudFront
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar artefacto dist/
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+
+      - name: Configurar credenciales AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Sincronizar assets inmutables en S3 (1 año de caché)
+        run: |
+          aws s3 sync dist s3://${{ env.S3_BUCKET }} \
+            --delete \
+            --exclude "index.html" \
+            --exclude "sw.js" \
+            --exclude "firebase-messaging-sw.js" \
+            --exclude "manifest.webmanifest" \
+            --cache-control "public, max-age=31536000, immutable"
+
+      - name: Subir HTML, Manifest y Service Workers con no-cache
+        run: |
+          for file in index.html sw.js firebase-messaging-sw.js manifest.webmanifest; do
+            if [ -f "dist/$file" ]; then
+              aws s3 cp "dist/$file" "s3://${{ env.S3_BUCKET }}/$file" \
+                --cache-control "no-cache, no-store, must-revalidate"
+            fi
+          done
+
+      - name: Invalidar caché en CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_WEB_DISTRIBUTION_ID }} \
+            --paths "/index.html" "/sw.js" "/firebase-messaging-sw.js" "/manifest.webmanifest"
+
+      - name: Smoke Test en Producción
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 https://deliveryproo.com/ > /dev/null
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 https://deliveryproo.com/privacy > /dev/null

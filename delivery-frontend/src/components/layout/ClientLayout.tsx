@@ -255,6 +255,15 @@ export function ClientLayout() {
             <Link to="/" className="hover:text-orange-600 cursor-pointer">
               Catálogo
             </Link>
+            <Link to="/privacy" className="hover:text-orange-600 cursor-pointer">
+              Privacidad
+            </Link>
+            <Link
+              to="/delete-account"
+              className="hover:text-orange-600 cursor-pointer"
+            >
+              Eliminar cuenta
+            </Link>
             {isAuthenticated && (
               <Link
                 to="/profile"

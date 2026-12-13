@@ -411,8 +411,8 @@ delivery-frontend/
 ---
 
 ## ☁️ FASE 10 — Despliegue Web a Producción en AWS (`https://deliveryproo.com` y `https://www.deliveryproo.com`)
-**Duración estimada:** 1-2 días  
-**Costo estimado:** `~USD 0.00–0.50/mes` *(cubierto por CloudFront Free Tier de 1 TB/mes y el certificado SSL Wildcard ACM ya emitido para `deliveryproo.com` y `*.deliveryproo.com`)*.  
+**Duración estimada:** 1-2 días · **Estado:** ✅ **COMPLETADA EN PRODUCCIÓN**  
+**Costo estimado:** `~USD 0.00/mes` *(Plan gratuito CloudFront 1 TB/mes y certificado SSL Wildcard ACM ya emitido para `deliveryproo.com` y `*.deliveryproo.com`)*.  
 **Objetivo:** Publicar `delivery-frontend/` como sitio estático ultra-rápido y seguro en **`https://deliveryproo.com`** y **`https://www.deliveryproo.com`**, conectado en vivo a **`https://api.deliveryproo.com`** (REST + WebSockets `wss://`) y **`https://cdn.deliveryproo.com`** (imágenes S3), habilitando el Panel Admin Web en producción, la tienda PWA y las URLs legales públicas exigidas por Meta OAuth y Google Play Store.
 
 ### 🏗️ Arquitectura de Despliegue Web en AWS
@@ -437,11 +437,11 @@ flowchart LR
 | 5 | **10.5 Validación End-to-End en Producción Real** | Verificar carga HTTPS en `https://deliveryproo.com` y `https://www.deliveryproo.com`, recarga directa de rutas SPA (`/admin/orders`, `/orders/123`), Login Admin/Cliente/Repartidor, Google OAuth en dominio real, subida de imágenes S3 servidas por `https://cdn.deliveryproo.com`, Checkout Efectivo y MercadoPago (retorno `302` a `/payments/success`), WebSockets en vivo (`wss://api.deliveryproo.com`), rutas `/privacy` y `/delete-account`, e instalación PWA. |
 
 ### ✅ Checklist Fase 10
-- [ ] **10.1** Build Vite de producción limpio (`VITE_API_URL=https://api.deliveryproo.com/api/v1`, `VITE_WS_URL=https://api.deliveryproo.com`) y rutas públicas `/privacy` + `/delete-account` listas.
-- [ ] **10.2** Bucket S3 privado `delivery-frontend-prod` + CloudFront `delivery-web-cdn` con OAC, ACM SSL, Brotli/Gzip, Error `403/404 → /index.html (200)` y `no-cache` en `index.html`/`sw.js`.
-- [ ] **10.3** Registros `A`/`AAAA` Alias en Route 53 para `deliveryproo.com` y `www.deliveryproo.com` + `FRONTEND_URL`/`ALLOWED_ORIGINS` verificados en ECS.
-- [ ] **10.4** Pipeline CI/CD `.github/workflows/deploy-frontend.yml` (`lint → typecheck → test → build → s3 sync → cloudfront invalidation`).
-- [ ] **10.5** Validación E2E en navegador real sobre `https://deliveryproo.com` (SPA routing, OAuth, MercadoPago, WebSockets, PWA, Panel Admin y URLs legales).
+- [x] **10.1** Build Vite de producción limpio (`VITE_API_URL=https://api.deliveryproo.com/api/v1`, `VITE_WS_URL=https://api.deliveryproo.com`, `VITE_GOOGLE_CLIENT_ID`), helper DEV oculto con `import.meta.env.DEV` y rutas públicas `/privacy` + `/delete-account` (`DELETE /api/v1/users/me`) + **28 suites / 88 tests Vitest pasando**.
+- [x] **10.2** Bucket S3 privado `delivery-frontend-mateo-2026` + CloudFront `delivery-web-cdn` (Plan gratuito) con OAC, ACM SSL Wildcard, Error `403/404 → /index.html (200)`, caché `immutable` en `/assets/*` y `no-cache` en `index.html`/`sw.js`/`manifest.webmanifest` *(+ CNAME de `delivery-cdn` corregido a `cdn.deliveryproo.com`)*.
+- [x] **10.3** Registros `A` Alias en Route 53 para `deliveryproo.com` y `www.deliveryproo.com` + `FRONTEND_URL`/`ALLOWED_ORIGINS` verificados en ECS.
+- [x] **10.4** Política IAM `DeliveryFrontendDeploy` en `delivery-deployer`, secreto `CLOUDFRONT_WEB_DISTRIBUTION_ID` en GitHub y pipeline CI/CD `.github/workflows/deploy-frontend.yml` (`lint → typecheck → test → build → s3 sync → cloudfront invalidation → smoke test`).
+- [x] **10.5** Validación E2E en navegador real sobre `https://deliveryproo.com` y `https://www.deliveryproo.com` (SPA routing, OAuth, WebSockets, Panel Admin, fotos CDN y URLs legales).
 
 ---
 

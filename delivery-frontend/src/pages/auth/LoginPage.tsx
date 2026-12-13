@@ -181,22 +181,24 @@ export function LoginPage() {
       </div>
 
       {/* Quick Fill Helper for Dev Testing */}
-      <div className="rounded-2xl border border-orange-200/80 dark:border-orange-900/50 bg-orange-50/70 dark:bg-orange-950/30 p-3.5 flex items-center justify-between gap-3">
-        <div className="text-xs text-slate-700 dark:text-slate-300">
-          <span className="font-bold block text-orange-700 dark:text-orange-300">
-            Modo Desarrollo
-          </span>
-          Autocompletar cuenta Admin por defecto
+      {import.meta.env.DEV && (
+        <div className="rounded-2xl border border-orange-200/80 dark:border-orange-900/50 bg-orange-50/70 dark:bg-orange-950/30 p-3.5 flex items-center justify-between gap-3">
+          <div className="text-xs text-slate-700 dark:text-slate-300">
+            <span className="font-bold block text-orange-700 dark:text-orange-300">
+              Modo Desarrollo
+            </span>
+            Autocompletar cuenta Admin por defecto
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleFillAdminSeed}
+            leftIcon={<Sparkles className="w-3.5 h-3.5 text-orange-600" />}
+          >
+            Usar Admin
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleFillAdminSeed}
-          leftIcon={<Sparkles className="w-3.5 h-3.5 text-orange-600" />}
-        >
-          Usar Admin
-        </Button>
-      </div>
+      )}
 
       {rateLimitWarning && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50 p-4 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-200">

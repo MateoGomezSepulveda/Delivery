@@ -37,3 +37,18 @@ export async function changeUserRoleApi(
 export async function deleteUserApi(id: string): Promise<void> {
   await apiClient.delete(`/users/${id}`);
 }
+
+export interface DeleteMyAccountPayload {
+  password?: string;
+  reason?: string;
+}
+
+export async function deleteMyAccountApi(
+  payload?: DeleteMyAccountPayload,
+): Promise<{ deleted: boolean; message: string }> {
+  const response = await apiClient.delete<{ deleted: boolean; message: string }>(
+    '/users/me',
+    { data: payload ?? {} },
+  );
+  return response.data;
+}
