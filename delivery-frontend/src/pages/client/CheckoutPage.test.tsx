@@ -14,6 +14,7 @@ const mockCreateOrderApi = vi.fn();
 const mockPayOrderApi = vi.fn();
 const mockGetRiderDiscountQuotaApi = vi.fn();
 const mockGetDeliveryFeeApi = vi.fn();
+const mockGetPaymentMethodsApi = vi.fn();
 const mockUpdateUserApi = vi.fn();
 const mockNavigate = vi.fn();
 const mockToastSuccess = vi.fn();
@@ -36,6 +37,8 @@ vi.mock('@/api/endpoints/orders.api', () => ({
   getRiderDiscountQuotaApi: (...args: unknown[]) =>
     mockGetRiderDiscountQuotaApi(...args),
   getDeliveryFeeApi: (...args: unknown[]) => mockGetDeliveryFeeApi(...args),
+  getPaymentMethodsApi: (...args: unknown[]) =>
+    mockGetPaymentMethodsApi(...args),
 }));
 
 vi.mock('@/api/endpoints/users.api', () => ({
@@ -125,6 +128,10 @@ describe('CheckoutPage', () => {
       deliveryFee: 5000,
       currency: 'COP',
       pricingMode: 'FLAT',
+    });
+    mockGetPaymentMethodsApi.mockResolvedValue({
+      mercadopago: { enabled: true, mode: 'production' },
+      cashOnDelivery: { enabled: true },
     });
     useAuthStore.setState({
       user: {
@@ -335,5 +342,27 @@ describe('CheckoutPage', () => {
       expect(confirmBtn).toBeEnabled();
     });
     expect(useAuthStore.getState().user?.phone).toBe('+573105554433');
+  });
+
+  it('automatically switches to CASH_ON_DELIVERY and disables MercadoPago when MP is disabled on server', async () => {
+    mockGetPaymentMethodsApi.mockResolvedValue({
+      mercadopago: { enabled: false, mode: 'disabled' },
+      cashOnDelivery: { enabled: true },
+    });
+    mockGetCartApi.mockResolvedValue(activeCart);
+    mockGetMyAddressesApi.mockResolvedValue([defaultAddress]);
+
+    renderCheckoutPage();
+
+    const mpRadio = await screen.findByRole('radio', {
+      name: /pago en línea \(mercadopago\)/i,
+    });
+    await waitFor(() => {
+      expect(mpRadio).toBeDisabled();
+    });
+
+    expect(
+      screen.getByRole('button', { name: /confirmar pedido contraentrega/i }),
+    ).toBeEnabled();
   });
 });

@@ -76,6 +76,8 @@ import * as Joi from 'joi';
         }),
         REDIS_URL: Joi.string().default('redis://localhost:6379'),
         DELIVERY_FEE: Joi.number().min(0).default(5000),
+        RIDER_APPLICATIONS_ENABLED: Joi.boolean().default(false),
+        MERCADOPAGO_WEBHOOK_SECRET: Joi.string().optional().allow(''),
         HEALTH_MEMORY_HEAP_MB: Joi.number().min(128).default(300),
         MOBILE_PAYMENT_RETURN_URL: Joi.string().default(
           'deliverypro://payments',

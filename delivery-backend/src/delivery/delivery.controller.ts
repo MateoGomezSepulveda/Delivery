@@ -20,6 +20,7 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
 import { Role } from 'src/auth/roles.enum';
+import { Public } from 'src/auth/public.decorator';
 import { ParseMongoIdPipe } from 'src/common/pipes/parse-mongo-id.pipe';
 import { CreateDeliveryProfileDto } from './dto/create-delivery-profile.dto';
 import { UpdateLocationDto } from './dto/update-location.dto';
@@ -32,6 +33,18 @@ import { ReviewDeliveryProfileDto } from './dto/review-delivery-profile.dto';
 @Controller('delivery')
 export class DeliveryController {
   constructor(private readonly deliveryService: DeliveryService) {}
+
+  @Public()
+  @Get('config')
+  @ApiOperation({
+    summary:
+      'Consultar si las postulaciones públicas para repartidores están habilitadas',
+  })
+  getDeliveryConfig() {
+    return {
+      applicationsEnabled: this.deliveryService.isRiderApplicationsEnabled(),
+    };
+  }
 
   @Post('profile')
   @Roles(Role.CLIENT, Role.DELIVERY)

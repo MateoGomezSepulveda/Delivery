@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import {
   BadRequestException,
   Injectable,
@@ -23,6 +24,16 @@ export interface CreatePreferenceOptions {
   returnUrl?: string;
 }
 
+export interface PaymentMethodsConfig {
+  mercadopago: {
+    enabled: boolean;
+    mode: 'production' | 'sandbox' | 'disabled';
+  };
+  cashOnDelivery: {
+    enabled: boolean;
+  };
+}
+
 const POST_PAYMENT_STATUSES: OrderStatus[] = [
   OrderStatus.CONFIRMED,
   OrderStatus.PREPARING,
@@ -35,6 +46,7 @@ export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
   private client: MercadoPagoConfig | null = null;
   private isSandboxToken = false;
+  private webhookSecret = '';
 
   constructor(
     private readonly configService: ConfigService,
@@ -44,15 +56,125 @@ export class PaymentsService {
     const accessToken = this.configService.get<string>(
       'MERCADOPAGO_ACCESS_TOKEN',
     );
+    this.webhookSecret = (
+      this.configService.get<string>('MERCADOPAGO_WEBHOOK_SECRET') || ''
+    ).trim();
+    const nodeEnv = this.configService.get<string>('NODE_ENV');
+
     if (accessToken?.trim()) {
       this.isSandboxToken = accessToken.trim().startsWith('TEST-');
       this.client = new MercadoPagoConfig({
         accessToken: accessToken.trim(),
         options: { timeout: 8000 },
       });
+      if (nodeEnv === 'production' && this.isSandboxToken) {
+        this.logger.warn(
+          'MERCADOPAGO_ACCESS_TOKEN está usando credenciales TEST- (Sandbox) en producción. Reemplázalo por APP_USR- para habilitar cobros reales.',
+        );
+      }
     } else {
       this.logger.warn('MERCADOPAGO_ACCESS_TOKEN is not defined');
     }
+  }
+
+  isConfigured(): boolean {
+    return Boolean(this.client);
+  }
+
+  getPaymentMethodsConfig(): PaymentMethodsConfig {
+    const mode: 'production' | 'sandbox' | 'disabled' = !this.client
+      ? 'disabled'
+      : this.isSandboxToken
+        ? 'sandbox'
+        : 'production';
+
+    return {
+      mercadopago: {
+        enabled: Boolean(this.client),
+        mode,
+      },
+      cashOnDelivery: {
+        enabled: true,
+      },
+    };
+  }
+
+  /**
+   * Verifica la firma HMAC-SHA256 de Webhooks de MercadoPago (x-signature) cuando
+   * MERCADOPAGO_WEBHOOK_SECRET está definido en variables de entorno.
+   */
+  verifyWebhookSignature(params: {
+    xSignature?: string;
+    xRequestId?: string;
+    dataId?: string;
+  }): boolean {
+    if (!this.webhookSecret) {
+      return true;
+    }
+
+    const { xSignature, xRequestId, dataId } = params;
+    if (!xSignature) {
+      return false;
+    }
+
+    const parts = xSignature.split(',').map((part) => part.trim());
+    let ts = '';
+    let receivedHash = '';
+
+    for (const part of parts) {
+      const [key, value] = part.split('=').map((entry) => entry.trim());
+      if (key === 'ts' && value) ts = value;
+      if (key === 'v1' && value) receivedHash = value;
+    }
+
+    if (!ts || !receivedHash) {
+      return false;
+    }
+
+    const manifestSegments: string[] = [];
+    if (dataId) {
+      manifestSegments.push(`id:${String(dataId).toLowerCase()};`);
+    }
+    if (xRequestId) {
+      manifestSegments.push(`request-id:${xRequestId};`);
+    }
+    manifestSegments.push(`ts:${ts};`);
+
+    const expectedHash = crypto
+      .createHmac('sha256', this.webhookSecret)
+      .update(manifestSegments.join(''))
+      .digest('hex');
+
+    const expectedBuf = Buffer.from(expectedHash, 'utf8');
+    const receivedBuf = Buffer.from(receivedHash, 'utf8');
+    if (expectedBuf.length !== receivedBuf.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+  }
+
+  private extractProductId(productId: unknown, fallback: string): string {
+    if (typeof productId === 'string' && productId.trim()) {
+      return productId.trim().slice(0, 64);
+    }
+    if (productId && typeof productId === 'object') {
+      const record = productId as {
+        _id?: unknown;
+        id?: unknown;
+        toHexString?: () => string;
+      };
+      if (typeof record.toHexString === 'function') {
+        return record.toHexString().slice(0, 64);
+      }
+      if (record._id !== undefined && record._id !== null) {
+        return String(record._id).slice(0, 64);
+      }
+      if (record.id !== undefined && record.id !== null) {
+        return String(record.id).slice(0, 64);
+      }
+    }
+    return fallback.slice(0, 64);
   }
 
   private isPublicHttpsUrl(url?: string): boolean {
@@ -106,11 +228,16 @@ export class PaymentsService {
             },
           ]
         : [
-            ...order.items.map((item) => ({
-              id: item.productId.toString(),
-              title: item.name,
-              quantity: item.quantity,
-              unit_price: Math.max(1, Number(item.price)),
+            ...order.items.map((item, index) => ({
+              id: this.extractProductId(
+                item.productId,
+                `${orderId}-item-${index + 1}`,
+              ),
+              title: String(item.name || `Producto ${index + 1}`)
+                .trim()
+                .slice(0, 250),
+              quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
+              unit_price: Math.max(1, Math.round(Number(item.price))),
               currency_id: 'COP',
             })),
             ...(deliveryFee > 0
@@ -171,6 +298,7 @@ export class PaymentsService {
         items,
         external_reference: orderId,
         back_urls: backUrls,
+        statement_descriptor: 'DELIVERYPRO',
       };
 
       // MercadoPago rechaza auto_return y notification_url cuando apuntan a http://localhost
@@ -193,7 +321,15 @@ export class PaymentsService {
 
       return checkoutUrl;
     } catch (error) {
-      this.logger.error('Error creating MercadoPago preference', error);
+      const mpDetail =
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null
+            ? JSON.stringify(error)
+            : String(error);
+      this.logger.error(
+        `Error creating MercadoPago preference for order ${orderId}: ${mpDetail}`,
+      );
       throw new InternalServerErrorException(
         'Error al inicializar el pago con MercadoPago',
       );
@@ -258,8 +394,15 @@ export class PaymentsService {
           newPaymentStatus = PaymentStatus.PENDING;
       }
 
-      // Idempotencia: no retrocedemos una orden que ya avanzó después del pago
-      if (POST_PAYMENT_STATUSES.includes(existingOrder.status)) {
+      // Idempotencia: no retrocedemos una orden que ya avanzó después del pago,
+      // ni sobrescribimos una orden ya PAID con el mismo resultado o CANCELLED con un rechazo tardío
+      if (
+        POST_PAYMENT_STATUSES.includes(existingOrder.status) ||
+        (existingOrder.status === OrderStatus.PAID &&
+          newOrderStatus === OrderStatus.PAID) ||
+        (existingOrder.status === OrderStatus.CANCELLED &&
+          newOrderStatus !== OrderStatus.PAID)
+      ) {
         return {
           orderId,
           status: existingOrder.status,

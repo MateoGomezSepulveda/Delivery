@@ -7,6 +7,7 @@ import {
   Car,
   CheckCircle2,
   Clock,
+  Lock,
   LogIn,
   LogOut,
   MailCheck,
@@ -35,6 +36,7 @@ import {
 } from '@/api/endpoints/auth.api';
 import {
   createDeliveryProfileApi,
+  getDeliveryConfigApi,
   getDeliveryProfileApi,
 } from '@/api/endpoints/delivery.api';
 import { uploadImageToS3Api } from '@/api/endpoints/uploads.api';
@@ -88,6 +90,25 @@ export default function ProfileScreen() {
     setPhone(user?.phone ?? '');
   }, [user?._id, user?.name, user?.phone]);
 
+  const { data: deliveryConfig } = useQuery({
+    queryKey: ['delivery-config'],
+    queryFn: async () => {
+      try {
+        return await getDeliveryConfigApi();
+      } catch {
+        return { applicationsEnabled: false };
+      }
+    },
+    enabled: Boolean(isAuthenticated && user?.role === 'CLIENT'),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const riderApplicationsEnabled = Boolean(
+    deliveryConfig?.applicationsEnabled ??
+      process.env.EXPO_PUBLIC_RIDER_APPLICATIONS_ENABLED === 'true',
+  );
+
   const { data: deliveryProfile, refetch: refetchDeliveryProfile } = useQuery({
     queryKey: ['delivery-profile', user?._id],
     queryFn: async () => {
@@ -100,7 +121,12 @@ export default function ProfileScreen() {
         throw err;
       }
     },
-    enabled: Boolean(isAuthenticated && user && user.role !== 'ADMIN'),
+    enabled: Boolean(
+      isAuthenticated &&
+        user &&
+        user.role !== 'ADMIN' &&
+        (user.role === 'DELIVERY' || riderApplicationsEnabled),
+    ),
     retry: false,
   });
 
@@ -127,8 +153,8 @@ export default function ProfileScreen() {
             Tu Cuenta DeliveryPro
           </Text>
           <Text style={[styles.guestSub, { color: colors.textSecondary }]}>
-            Inicia sesión o regístrate para pedir a domicilio, guardar tus
-            direcciones o postularte como socio repartidor.
+            Inicia sesión o regístrate para pedir a domicilio y guardar tus
+            direcciones favoritas.
           </Text>
 
           <Button
@@ -518,6 +544,40 @@ export default function ProfileScreen() {
               fullWidth
               leftIcon={<Bike size={17} color="#FFFFFF" strokeWidth={2.2} />}
               onPress={() => router.push('/(delivery)')}
+            />
+          </View>
+        ) : user.role === 'CLIENT' && !riderApplicationsEnabled ? (
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View style={styles.riderHead}>
+              <Lock size={18} color={colors.textMuted} strokeWidth={2.2} />
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                ¿Quieres repartir con DeliveryPro?
+              </Text>
+              <Badge variant="neutral">Próximamente</Badge>
+            </View>
+            <Text style={[styles.riderSub, { color: colors.textSecondary }]}>
+              Las postulaciones para repartidores están temporalmente cerradas
+              mientras despachamos con nuestro equipo propio. Pronto abriremos
+              convocatorias.
+            </Text>
+            <Button
+              title="Postularme como Repartidor · Próximamente"
+              size="md"
+              variant="outline"
+              fullWidth
+              disabled
+              leftIcon={
+                <Lock size={15} color={colors.textMuted} strokeWidth={2.1} />
+              }
+              onPress={() => undefined}
             />
           </View>
         ) : deliveryProfile?.status === 'PENDING' ? (

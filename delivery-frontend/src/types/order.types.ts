@@ -162,3 +162,13 @@ export interface OrderQueryParams {
 export interface PayOrderResponse {
   paymentUrl: string;
 }
+
+export interface PaymentMethodsConfig {
+  mercadopago: {
+    enabled: boolean;
+    mode: 'production' | 'sandbox' | 'disabled';
+  };
+  cashOnDelivery: {
+    enabled: boolean;
+  };
+}

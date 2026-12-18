@@ -13,6 +13,11 @@ describe('PaymentsController', () => {
 
   const mockPaymentsService = {
     verifyPayment: jest.fn(),
+    getPaymentMethodsConfig: jest.fn().mockReturnValue({
+      mercadopago: { enabled: true, mode: 'production' },
+      cashOnDelivery: { enabled: true },
+    }),
+    verifyWebhookSignature: jest.fn().mockReturnValue(true),
   };
 
   const buildController = async (env: Record<string, string | undefined>) => {
@@ -139,6 +144,23 @@ describe('PaymentsController', () => {
         'deliverypro://payments/success?external_reference=order-5',
       ),
     );
+  });
+
+  it('retorna métodos de pago habilitados en GET /payments/methods e ignora webhook con firma inválida', async () => {
+    expect(controller.getPaymentMethods()).toEqual({
+      mercadopago: { enabled: true, mode: 'production' },
+      cashOnDelivery: { enabled: true },
+    });
+
+    mockPaymentsService.verifyWebhookSignature.mockReturnValueOnce(false);
+    const webhookRes = await controller.webhook(
+      { type: 'payment', data: { id: '555' } },
+      {},
+      { 'x-signature': 'ts=1,v1=bad', 'x-request-id': 'req-1' },
+    );
+
+    expect(webhookRes).toEqual({ received: true, verified: false });
+    expect(mockPaymentsService.verifyPayment).not.toHaveBeenCalled();
   });
 
   it('valida whitelist estricta y edge cases de payment-return.util', () => {

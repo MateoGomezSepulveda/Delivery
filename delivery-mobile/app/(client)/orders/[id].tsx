@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as ExpoLinking from 'expo-linking';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowLeft,
+  Banknote,
   CheckCircle2,
   CreditCard,
   ExternalLink,
@@ -30,6 +32,7 @@ import {
   cancelOrderApi,
   getOrderByIdApi,
   payOrderApi,
+  switchOrderPaymentMethodApi,
 } from '@/api/endpoints/orders.api';
 import { createReviewApi } from '@/api/endpoints/reviews.api';
 import { OrderStatusBadge, PaymentMethodBadge } from '@/components/ui/Badge';
@@ -144,11 +147,37 @@ export default function OrderDetailScreen() {
     },
   });
 
+  const switchToCashMutation = useMutation({
+    mutationFn: () =>
+      switchOrderPaymentMethodApi(String(id), {
+        paymentMethod: 'CASH_ON_DELIVERY',
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['order', id], updated);
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      toast.success('Cambiado a Efectivo Contraentrega', {
+        description: 'Pagas en efectivo al recibir tu pedido.',
+      });
+    },
+    onError: (err) => {
+      toast.error('No se pudo cambiar el método de pago', {
+        description: extractErrorMessage(err),
+      });
+    },
+  });
+
   const handlePayNow = async () => {
     if (!order) return;
     setPayingMp(true);
     try {
-      const res = await payOrderApi(order._id);
+      const mobileReturnUrl =
+        Platform.OS === 'web' ? undefined : ExpoLinking.createURL('payments');
+      const res = await payOrderApi(
+        order._id,
+        Platform.OS === 'web'
+          ? { platform: 'web' }
+          : { platform: 'mobile', returnUrl: mobileReturnUrl },
+      );
       if (res.paymentUrl) {
         if (Platform.OS === 'web') {
           const g = globalThis as unknown as {
@@ -159,7 +188,25 @@ export default function OrderDetailScreen() {
             return;
           }
         }
-        await WebBrowser.openBrowserAsync(res.paymentUrl);
+        const authRes = await WebBrowser.openAuthSessionAsync(
+          res.paymentUrl,
+          mobileReturnUrl ?? 'deliverypro://payments',
+        );
+        if (authRes.type === 'success' && authRes.url) {
+          const parsed = ExpoLinking.parse(authRes.url);
+          const pathParts = (parsed.path ?? '').split('/').filter(Boolean);
+          const outcome = pathParts[pathParts.length - 1] || 'success';
+          const q = (parsed.queryParams ?? {}) as Record<string, string>;
+          router.replace({
+            pathname: '/payments/[status]',
+            params: {
+              status: outcome,
+              external_reference: q.external_reference || order._id,
+              payment_id: q.payment_id || q.collection_id || '',
+            },
+          });
+          return;
+        }
         await refetch();
       }
     } catch (error) {
@@ -375,30 +422,49 @@ export default function OrderDetailScreen() {
             </View>
           )}
 
-          {/* Acciones cuando el pedido está PENDING */}
-          {order.status === 'PENDING' ? (
+          {/* Acciones cuando el pedido está PENDING o FAILED */}
+          {order.status === 'PENDING' || order.status === 'FAILED' ? (
             <View style={styles.pendingActions}>
               {!isCash && order.paymentStatus !== 'PAID' ? (
-                <Button
-                  title="Pagar Ahora con MercadoPago"
-                  size="md"
-                  fullWidth
-                  loading={payingMp}
-                  leftIcon={
-                    <CreditCard size={17} color="#FFFFFF" strokeWidth={2.2} />
-                  }
-                  onPress={() => void handlePayNow()}
-                />
+                <>
+                  <Button
+                    title="Pagar Ahora con MercadoPago"
+                    size="md"
+                    fullWidth
+                    loading={payingMp}
+                    leftIcon={
+                      <CreditCard size={17} color="#FFFFFF" strokeWidth={2.2} />
+                    }
+                    onPress={() => void handlePayNow()}
+                  />
+                  <Button
+                    title="Cambiar a Efectivo Contraentrega"
+                    size="md"
+                    variant="outline"
+                    fullWidth
+                    loading={switchToCashMutation.isPending}
+                    leftIcon={
+                      <Banknote
+                        size={17}
+                        color={colors.success}
+                        strokeWidth={2.2}
+                      />
+                    }
+                    onPress={() => switchToCashMutation.mutate()}
+                  />
+                </>
               ) : null}
 
-              <Button
-                title="Cancelar Pedido"
-                size="md"
-                variant="outline"
-                fullWidth
-                loading={cancelMutation.isPending}
-                onPress={() => cancelMutation.mutate()}
-              />
+              {order.status === 'PENDING' ? (
+                <Button
+                  title="Cancelar Pedido"
+                  size="md"
+                  variant="outline"
+                  fullWidth
+                  loading={cancelMutation.isPending}
+                  onPress={() => cancelMutation.mutate()}
+                />
+              ) : null}
             </View>
           ) : null}
         </View>

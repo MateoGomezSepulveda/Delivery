@@ -18,7 +18,11 @@ import {
 } from 'lucide-react';
 import { getCartApi } from '@/api/endpoints/cart.api';
 import { getMyAddressesApi } from '@/api/endpoints/addresses.api';
-import { createOrderApi, payOrderApi } from '@/api/endpoints/orders.api';
+import {
+  createOrderApi,
+  getPaymentMethodsApi,
+  payOrderApi,
+} from '@/api/endpoints/orders.api';
 import { clearRecentProductMutations } from '@/api/endpoints/products.api';
 import { updateUserApi } from '@/api/endpoints/users.api';
 import { useDeliveryFee } from '@/hooks/useDeliveryFee';
@@ -100,6 +104,36 @@ export function CheckoutPage() {
     queryKey: ['addresses'],
     queryFn: getMyAddressesApi,
   });
+
+  const { data: paymentMethods } = useQuery({
+    queryKey: ['payment-methods'],
+    queryFn: async () => {
+      if (typeof getPaymentMethodsApi !== 'function') {
+        return {
+          mercadopago: { enabled: true, mode: 'production' as const },
+          cashOnDelivery: { enabled: true },
+        };
+      }
+      try {
+        return await getPaymentMethodsApi();
+      } catch {
+        return {
+          mercadopago: { enabled: true, mode: 'production' as const },
+          cashOnDelivery: { enabled: true },
+        };
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const isMercadoPagoEnabled = paymentMethods?.mercadopago?.enabled ?? true;
+
+  useEffect(() => {
+    if (!isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO') {
+      setPaymentMethod('CASH_ON_DELIVERY');
+    }
+  }, [isMercadoPagoEnabled, paymentMethod]);
 
   useEffect(() => {
     if (addresses.length > 0 && !selectedAddressId) {
@@ -585,36 +619,56 @@ export function CheckoutPage() {
                   type="button"
                   role="radio"
                   aria-checked={paymentMethod === 'MERCADOPAGO'}
-                  onClick={() => setPaymentMethod('MERCADOPAGO')}
+                  aria-disabled={!isMercadoPagoEnabled}
+                  disabled={!isMercadoPagoEnabled}
+                  onClick={() => {
+                    if (isMercadoPagoEnabled) setPaymentMethod('MERCADOPAGO');
+                  }}
                   className={cn(
-                    'rounded-2xl border p-4 text-left transition-colors duration-200 cursor-pointer flex items-start justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-orange-500/40',
-                    paymentMethod === 'MERCADOPAGO'
-                      ? 'border-orange-500 bg-orange-50/70 dark:bg-orange-950/30 ring-2 ring-orange-500/20'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-slate-700',
+                    'rounded-2xl border p-4 text-left transition-colors duration-200 flex items-start justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-orange-500/40',
+                    !isMercadoPagoEnabled
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 opacity-60 cursor-not-allowed'
+                      : paymentMethod === 'MERCADOPAGO'
+                        ? 'cursor-pointer border-orange-500 bg-orange-50/70 dark:bg-orange-950/30 ring-2 ring-orange-500/20'
+                        : 'cursor-pointer border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-slate-700',
                   )}
                 >
                   <div className="flex items-start gap-3">
                     <div
                       className={cn(
                         'h-10 w-10 rounded-xl flex items-center justify-center shrink-0',
-                        paymentMethod === 'MERCADOPAGO'
-                          ? 'bg-orange-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500',
+                        !isMercadoPagoEnabled
+                          ? 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                          : paymentMethod === 'MERCADOPAGO'
+                            ? 'bg-orange-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500',
                       )}
                     >
-                      <CreditCard className="w-5 h-5" />
+                      {isMercadoPagoEnabled ? (
+                        <CreditCard className="w-5 h-5" />
+                      ) : (
+                        <Lock className="w-5 h-5" />
+                      )}
                     </div>
                     <div>
-                      <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                        Pago en Línea (MercadoPago)
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Pago en Línea (MercadoPago)
+                        </p>
+                        {!isMercadoPagoEnabled && (
+                          <span className="rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            No disponible
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                        Tarjeta crédito/débito, PSE o Nequi · Pago anticipado
-                        seguro
+                        {isMercadoPagoEnabled
+                          ? 'Tarjeta crédito/débito, PSE o Nequi · Pago anticipado seguro'
+                          : 'Temporalmente deshabilitado. Puedes completar tu pedido en efectivo contraentrega.'}
                       </p>
                     </div>
                   </div>
-                  {paymentMethod === 'MERCADOPAGO' && (
+                  {isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO' && (
                     <CheckCircle2 className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                   )}
                 </button>

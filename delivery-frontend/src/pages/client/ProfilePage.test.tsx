@@ -38,10 +38,13 @@ vi.mock('sonner', () => ({
   },
 }));
 
+const mockGetDeliveryConfigApi = vi.fn();
 const mockGetDeliveryProfileApi = vi.fn();
 const mockCreateDeliveryProfileApi = vi.fn();
 
 vi.mock('@/api/endpoints/delivery.api', () => ({
+  getDeliveryConfigApi: (...args: unknown[]) =>
+    mockGetDeliveryConfigApi(...args),
   getDeliveryProfileApi: (...args: unknown[]) =>
     mockGetDeliveryProfileApi(...args),
   createDeliveryProfileApi: (...args: unknown[]) =>
@@ -52,7 +55,7 @@ vi.mock('@/pages/client/MyOrdersPage', () => ({
   MyOrdersPage: () => null,
 }));
 
-function renderProfile() {
+function renderProfile(initialEntries: string[] = ['/profile']) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -60,6 +63,7 @@ function renderProfile() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter
+        initialEntries={initialEntries}
         future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
       >
         <ProfilePage />
@@ -71,6 +75,7 @@ function renderProfile() {
 describe('ProfilePage Browser Notifications (Bug #6)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetDeliveryConfigApi.mockResolvedValue({ applicationsEnabled: false });
     mockGetDeliveryProfileApi.mockResolvedValue(null);
     useAuthStore.setState({
       user: {
@@ -152,9 +157,28 @@ describe('ProfilePage Browser Notifications (Bug #6)', () => {
     );
   });
 
-  it('submits rider application as PENDING without promoting CLIENT role immediately', async () => {
+  it('locks the rider application button and ?tab=rider route for CLIENT while applications are disabled', async () => {
+    mockGetNotificationPermission.mockReturnValue('granted');
+    mockGetDeliveryConfigApi.mockResolvedValue({ applicationsEnabled: false });
+
+    renderProfile(['/profile?tab=rider']);
+
+    const lockedBtn = await screen.findByRole('button', {
+      name: /conviértete en repartidor/i,
+    });
+    expect(lockedBtn).toBeDisabled();
+    expect(
+      screen.getByText(/postulaciones de repartidores · próximamente/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /enviar solicitud de repartidor/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('submits rider application as PENDING without promoting CLIENT role immediately when enabled', async () => {
     const user = userEvent.setup();
     mockGetNotificationPermission.mockReturnValue('granted');
+    mockGetDeliveryConfigApi.mockResolvedValue({ applicationsEnabled: true });
     mockCreateDeliveryProfileApi.mockResolvedValue({
       _id: 'prof-new-1',
       userId: 'u-1',
@@ -166,6 +190,12 @@ describe('ProfilePage Browser Notifications (Bug #6)', () => {
     });
 
     renderProfile();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /conviértete en repartidor/i }),
+      ).not.toBeDisabled();
+    });
 
     await user.click(
       screen.getByRole('button', { name: /conviértete en repartidor/i }),

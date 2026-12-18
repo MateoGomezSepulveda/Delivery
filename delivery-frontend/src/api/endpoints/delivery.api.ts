@@ -13,6 +13,15 @@ import type {
 const asList = (data: unknown): DeliveryOrder[] =>
   Array.isArray(data) ? (data as DeliveryOrder[]) : [];
 
+export interface DeliveryProgramConfig {
+  applicationsEnabled: boolean;
+}
+
+export async function getDeliveryConfigApi(): Promise<DeliveryProgramConfig> {
+  const res = await apiClient.get<DeliveryProgramConfig>('/delivery/config');
+  return res.data;
+}
+
 export async function getDeliveryProfileApi(): Promise<DeliveryProfile> {
   const res = await apiClient.get<DeliveryProfile>('/delivery/profile');
   return res.data;

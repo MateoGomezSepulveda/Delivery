@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
@@ -205,6 +206,100 @@ describe('PaymentsService', () => {
       expect(sentBody.back_urls.success).toContain('platform=mobile');
       expect(sentBody.back_urls.success).not.toContain('evil.example.com');
     });
+    it('extrae correctamente el ObjectId cuando items[].productId viene populado como documento Mongoose', async () => {
+      mockPreferenceCreate.mockResolvedValueOnce({
+        sandbox_init_point:
+          'https://sandbox.mercadopago.com.co/checkout/v1/redirect?id=7',
+      });
+
+      const populatedOrder: any = {
+        items: [
+          {
+            productId: {
+              _id: '673a00000000000000000011',
+              name: 'Aguardiente Antioqueño',
+              description: 'Descripción muy larga '.repeat(40),
+              toString: () => '{ _id: "673a...", description: "MUY LARGO" }',
+            },
+            name: 'Aguardiente Antioqueño',
+            quantity: 2,
+            price: 45000.4,
+          },
+        ],
+        deliveryFee: 5000,
+        total: 95001,
+      };
+
+      await service.createPreference(populatedOrder, 'order-pop-1');
+
+      const sentBody = mockPreferenceCreate.mock.calls[0][0].body;
+      expect(sentBody.items[0].id).toBe('673a00000000000000000011');
+      expect(sentBody.items[0].unit_price).toBe(45000);
+      expect(sentBody.statement_descriptor).toBe('DELIVERYPRO');
+    });
+
+    it('reporta configuración dinámica de métodos de pago según el token activo', async () => {
+      expect(service.isConfigured()).toBe(true);
+      expect(service.getPaymentMethodsConfig()).toEqual({
+        mercadopago: { enabled: true, mode: 'sandbox' },
+        cashOnDelivery: { enabled: true },
+      });
+
+      const prodService = await buildModule({
+        MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-live-token',
+      });
+      expect(prodService.getPaymentMethodsConfig()).toEqual({
+        mercadopago: { enabled: true, mode: 'production' },
+        cashOnDelivery: { enabled: true },
+      });
+
+      const disabledService = await buildModule({});
+      expect(disabledService.isConfigured()).toBe(false);
+      expect(disabledService.getPaymentMethodsConfig()).toEqual({
+        mercadopago: { enabled: false, mode: 'disabled' },
+        cashOnDelivery: { enabled: true },
+      });
+    });
+
+    it('verifica correctamente la firma HMAC-SHA256 de Webhooks cuando MERCADOPAGO_WEBHOOK_SECRET está configurado', async () => {
+      const secret = 'whsec_test_12345';
+      const signedService = await buildModule({
+        MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-live',
+        MERCADOPAGO_WEBHOOK_SECRET: secret,
+      });
+
+      const ts = '1734500000';
+      const reqId = 'req-abc-123';
+      const dataId = '99887766';
+      const manifest = `id:${dataId};request-id:${reqId};ts:${ts};`;
+      const validHash = crypto
+        .createHmac('sha256', secret)
+        .update(manifest)
+        .digest('hex');
+
+      expect(
+        signedService.verifyWebhookSignature({
+          xSignature: `ts=${ts},v1=${validHash}`,
+          xRequestId: reqId,
+          dataId,
+        }),
+      ).toBe(true);
+
+      expect(
+        signedService.verifyWebhookSignature({
+          xSignature: `ts=${ts},v1=deadbeef`,
+          xRequestId: reqId,
+          dataId,
+        }),
+      ).toBe(false);
+
+      expect(
+        signedService.verifyWebhookSignature({
+          xRequestId: reqId,
+          dataId,
+        }),
+      ).toBe(false);
+    });
   });
 
   describe('verifyPayment', () => {
@@ -341,6 +436,44 @@ describe('PaymentsService', () => {
       await expect(service.verifyPayment('104')).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    it('no sobrescribe una orden CANCELLED con un rechazo tardío ni duplica actualización si ya está PAID', async () => {
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 201,
+        status: 'rejected',
+        external_reference: 'order-cancel',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-cancel',
+          userId: 'user-1',
+          status: OrderStatus.CANCELLED,
+          paymentStatus: PaymentStatus.PENDING,
+        }),
+      });
+
+      const cancelRes = await service.verifyPayment('201');
+      expect(cancelRes.status).toBe(OrderStatus.CANCELLED);
+      expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
+
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 202,
+        status: 'approved',
+        external_reference: 'order-paid',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-paid',
+          userId: 'user-1',
+          status: OrderStatus.PAID,
+          paymentStatus: PaymentStatus.PAID,
+        }),
+      });
+
+      const paidRes = await service.verifyPayment('202');
+      expect(paidRes.status).toBe(OrderStatus.PAID);
+      expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
     });
   });
 });

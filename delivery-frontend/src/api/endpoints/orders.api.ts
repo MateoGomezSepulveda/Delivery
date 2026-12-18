@@ -6,6 +6,7 @@ import type {
   Order,
   OrderQueryParams,
   PaymentMethod,
+  PaymentMethodsConfig,
   PayOrderResponse,
   RiderDiscountQuota,
   VerifyOrderPaymentResponse,
@@ -94,6 +95,23 @@ export async function cancelOrderApi(orderId: string): Promise<Order> {
 export async function payOrderApi(orderId: string): Promise<PayOrderResponse> {
   const response = await apiClient.post<PayOrderResponse>(
     `/orders/${orderId}/pay`,
+  );
+  return response.data;
+}
+
+export async function getPaymentMethodsApi(): Promise<PaymentMethodsConfig> {
+  const response =
+    await apiClient.get<PaymentMethodsConfig>('/payments/methods');
+  return response.data;
+}
+
+export async function switchOrderPaymentMethodApi(
+  orderId: string,
+  payload: { paymentMethod: PaymentMethod; cashAmountGiven?: number },
+): Promise<Order> {
+  const response = await apiClient.patch<Order>(
+    `/orders/${orderId}/payment-method`,
+    payload,
   );
   return response.data;
 }

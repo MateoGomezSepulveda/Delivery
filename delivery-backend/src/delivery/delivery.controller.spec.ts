@@ -12,6 +12,7 @@ describe('DeliveryController', () => {
         {
           provide: DeliveryService,
           useValue: {
+            isRiderApplicationsEnabled: jest.fn().mockReturnValue(false),
             createProfile: jest.fn(),
             getMyProfile: jest.fn(),
             listProfiles: jest.fn(),

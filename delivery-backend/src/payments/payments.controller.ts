@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Body,
+  Headers,
   Query,
   Res,
   Logger,
@@ -135,10 +136,24 @@ export class PaymentsController {
   }
 
   @Public()
+  @Get('methods')
+  @ApiOperation({
+    summary:
+      'Consultar los métodos de pago habilitados en el servidor (MercadoPago y Efectivo Contraentrega)',
+  })
+  getPaymentMethods() {
+    return this.paymentsService.getPaymentMethodsConfig();
+  }
+
+  @Public()
   @Post('webhook')
   @HttpCode(200)
   @ApiOperation({ summary: 'Recibir notificaciones Webhook de MercadoPago' })
-  async webhook(@Body() body: any, @Query() query: any) {
+  async webhook(
+    @Body() body: any,
+    @Query() query: any,
+    @Headers() headers: Record<string, string | string[] | undefined> = {},
+  ) {
     this.logger.log(
       `Webhook recibido de MercadoPago: query=${JSON.stringify(query)} body=${JSON.stringify(body)}`,
     );
@@ -148,6 +163,24 @@ export class PaymentsController {
       const paymentId =
         body?.data?.id || query?.['data.id'] || query?.id || body?.id;
       const type = body?.type || query?.type || query?.topic || body?.topic;
+
+      const rawSig = headers['x-signature'];
+      const rawReqId = headers['x-request-id'];
+      const xSignature = Array.isArray(rawSig) ? rawSig[0] : rawSig;
+      const xRequestId = Array.isArray(rawReqId) ? rawReqId[0] : rawReqId;
+
+      if (
+        !this.paymentsService.verifyWebhookSignature({
+          xSignature,
+          xRequestId,
+          dataId: paymentId ? String(paymentId) : undefined,
+        })
+      ) {
+        this.logger.warn(
+          `Firma de Webhook MercadoPago inválida (x-request-id=${xRequestId ?? 'n/a'}). Notificación ignorada.`,
+        );
+        return { received: true, verified: false };
+      }
 
       if (type === 'payment' && paymentId) {
         const result = await this.paymentsService.verifyPayment(

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
+import { useAuthStore } from '@/store/useAuthStore';
 import type { Order } from '@/types/order.types';
 
 const mockGetAllOrdersAdminApi = vi.fn();
@@ -215,6 +216,41 @@ describe('AdminOrdersPage', () => {
       expect(mockUpdateOrderStatusAdminApi).toHaveBeenCalledWith(
         '673a10000000000000000009',
         'CONFIRMED',
+      );
+    });
+  });
+
+  it('allows Admin to self-dispatch a CONFIRMED order in one click when no external riders exist', async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({
+      user: {
+        _id: 'admin-self-1',
+        name: 'Mateo Admin',
+        email: 'mateos2090@gmail.com',
+        role: 'ADMIN',
+      },
+      accessToken: 'tok',
+      refreshToken: 'ref',
+      isAuthenticated: true,
+      isHydrating: false,
+      avatarsByUserId: {},
+    });
+    mockUpdateOrderStatusAdminApi.mockResolvedValue({
+      ...sampleOrders[1],
+      status: 'OUT_FOR_DELIVERY',
+      deliveryId: 'admin-self-1',
+    });
+
+    renderAdminOrdersPage();
+
+    await screen.findByText('Carlos Ruiz');
+    await user.click(screen.getByRole('button', { name: 'Despachar' }));
+
+    await waitFor(() => {
+      expect(mockUpdateOrderStatusAdminApi).toHaveBeenCalledWith(
+        '673a10000000000000000002',
+        'OUT_FOR_DELIVERY',
+        'admin-self-1',
       );
     });
   });

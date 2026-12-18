@@ -50,6 +50,7 @@ import {
 } from '@/components/auth/SocialAuthButtons';
 import {
   createDeliveryProfileApi,
+  getDeliveryConfigApi,
   getDeliveryProfileApi,
 } from '@/api/endpoints/delivery.api';
 import { useRiderDiscountQuota } from '@/hooks/useRiderDiscountQuota';
@@ -186,6 +187,26 @@ export function ProfilePage() {
 
   const isRider = user?.role === 'DELIVERY';
 
+  const { data: deliveryConfig } = useQuery({
+    queryKey: ['delivery-config'],
+    queryFn: async () => {
+      try {
+        return await getDeliveryConfigApi();
+      } catch {
+        return { applicationsEnabled: false };
+      }
+    },
+    enabled: Boolean(user && user.role === 'CLIENT'),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const riderApplicationsEnabled = Boolean(
+    deliveryConfig?.applicationsEnabled ??
+      import.meta.env.VITE_RIDER_APPLICATIONS_ENABLED === 'true',
+  );
+  const canAccessRiderTab = isRider || riderApplicationsEnabled;
+
   const { data: deliveryProfile, refetch: refetchDeliveryProfile } = useQuery({
     queryKey: ['delivery-profile'],
     queryFn: async () => {
@@ -198,7 +219,9 @@ export function ProfilePage() {
         throw err;
       }
     },
-    enabled: Boolean(user && user.role !== 'ADMIN'),
+    enabled: Boolean(
+      user && user.role !== 'ADMIN' && (isRider || riderApplicationsEnabled),
+    ),
     retry: false,
   });
 
@@ -769,29 +792,44 @@ export function ProfilePage() {
           <Package className="w-4 h-4 shrink-0" />
           <span>Mis Pedidos</span>
         </button>
-        {user.role !== 'ADMIN' && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('rider')}
-            className={cn(
-              'w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-all cursor-pointer',
-              activeTab === 'rider'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-950/70',
-            )}
-          >
-            <Bike className="w-4 h-4 shrink-0" />
-            <span>
-              {isRider
-                ? 'Beneficios Mensajero (-10%)'
-                : deliveryProfile?.status === 'PENDING'
-                  ? 'Solicitud Repartidor (En revisión)'
-                  : deliveryProfile?.status === 'APPROVED'
-                    ? '¡Solicitud Aprobada!'
-                    : 'Conviértete en Repartidor (-10%)'}
-            </span>
-          </button>
-        )}
+        {user.role !== 'ADMIN' &&
+          (canAccessRiderTab ? (
+            <button
+              type="button"
+              onClick={() => setActiveTab('rider')}
+              className={cn(
+                'w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-all cursor-pointer',
+                activeTab === 'rider'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-950/70',
+              )}
+            >
+              <Bike className="w-4 h-4 shrink-0" />
+              <span>
+                {isRider
+                  ? 'Beneficios Mensajero (-10%)'
+                  : deliveryProfile?.status === 'PENDING'
+                    ? 'Solicitud Repartidor (En revisión)'
+                    : deliveryProfile?.status === 'APPROVED'
+                      ? '¡Solicitud Aprobada!'
+                      : 'Conviértete en Repartidor (-10%)'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              title="Las postulaciones para repartidores se habilitarán próximamente"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/70 px-3.5 sm:px-4 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 opacity-75 cursor-not-allowed"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Conviértete en Repartidor</span>
+              <span className="rounded-full bg-slate-200/90 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Próximamente
+              </span>
+            </button>
+          ))}
       </div>
 
       {activeTab === 'orders' ? (
@@ -800,7 +838,44 @@ export function ProfilePage() {
         </section>
       ) : activeTab === 'rider' ? (
         <section className="space-y-6 pt-2">
-          {isRider ? (
+          {!canAccessRiderTab ? (
+            <div
+              role="status"
+              className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-card space-y-5"
+            >
+              <div className="flex items-start gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div className="space-y-1.5">
+                  <Badge variant="neutral">Convocatoria cerrada temporalmente</Badge>
+                  <h2 className="font-heading text-2xl font-extrabold text-slate-900 dark:text-white">
+                    Postulaciones de Repartidores · Próximamente
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+                    En este momento estamos atendiendo los pedidos directamente
+                    con nuestro equipo propio. Muy pronto habilitaremos las
+                    postulaciones para socios repartidores.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setActiveTab('account')}
+                >
+                  Volver a Datos y Seguridad
+                </Button>
+                <Link to="/">
+                  <Button type="button" variant="outline" size="sm">
+                    Explorar Catálogo
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          ) : isRider ? (
             <div className="rounded-3xl border border-blue-200 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-6 sm:p-8 text-white shadow-card space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-2">

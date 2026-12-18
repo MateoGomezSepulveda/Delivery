@@ -139,16 +139,18 @@ src/
 | `GET` | `/orders/rider-discount-quota` | JWT | Consultar el cupo mensual restante del beneficio `-10%` para repartidores |
 | `GET` | `/orders/me` | JWT | Historial de pedidos del cliente (paginado, con filtros) |
 | `GET` | `/orders/:id` | JWT | Ver detalle de un pedido (dueño o Admin) |
-| `POST` | `/orders/:id/pay` | JWT | Generar URL de MercadoPago Checkout Pro (soporta `{ platform: 'mobile', returnUrl }` opcional; bloqueado para `CASH_ON_DELIVERY`) |
+| `POST` | `/orders/:id/pay` | JWT | Generar URL de MercadoPago Checkout Pro (soporta `{ platform: 'mobile', returnUrl }` opcional, extrae `ObjectId` seguro en ítems populados; bloqueado para `CASH_ON_DELIVERY`) |
+| `PATCH` | `/orders/:id/payment-method` | JWT | Cambiar método de pago de una orden `PENDING` o `FAILED` (ej. pasar de MercadoPago a `CASH_ON_DELIVERY` con cálculo opcional de vueltas) |
 | `POST` | `/orders/:id/verify-payment` | JWT | Verificar el estado real de un pago de MercadoPago (`paymentId`) con validación anti-fraude de `external_reference` e idempotencia |
 | `PATCH` | `/orders/:id/cancel` | JWT | Cancelar un pedido propio (solo en estado `PENDING`, restaurando stock y cupón) |
 | `GET` | `/orders` | JWT + Admin | Ver todos los pedidos (paginado, con filtros) |
-| `PATCH` | `/orders/:id/status` | JWT + Admin | Cambiar estado del pedido (permite `PENDING → CONFIRMED` directo para `CASH_ON_DELIVERY`, marca `paymentStatus = PAID` al entregar en efectivo y exige `deliveryId` con rol `DELIVERY` al despachar) |
+| `PATCH` | `/orders/:id/status` | JWT + Admin | Cambiar estado del pedido (permite `PENDING → CONFIRMED` directo para `CASH_ON_DELIVERY`, **auto-despacho directo por el propio `ADMIN`** o asignación a `DELIVERY`/`ADMIN` al pasar a `OUT_FOR_DELIVERY`, y marca `paymentStatus = PAID` al entregar en efectivo) |
 
 ### 💳 Pagos (`/payments`)
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/payments/webhook` | Pública | Webhook de MercadoPago (soporta Webhooks v2 `body.data.id` e IPN `query`), verifica contra API real, aplica idempotencia y emite actualización por WebSocket |
+| `GET` | `/payments/methods` | Pública | Consultar disponibilidad en vivo de métodos de pago (`mercadopago.enabled`, `mode: 'production' \| 'sandbox' \| 'disabled'` y `cashOnDelivery.enabled`) |
+| `POST` | `/payments/webhook` | Pública | Webhook de MercadoPago (Webhooks v2 `body.data.id` e IPN `query`), valida firma HMAC-SHA256 (`x-signature` con `MERCADOPAGO_WEBHOOK_SECRET`), verifica contra API real, aplica idempotencia (protege `PAID`/`CANCELLED`) y emite actualización por WebSocket |
 | `GET` | `/payments/success` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/success` o deep link móvil autorizado (`deliverypro://payments/success`, con opción `?bridge=html` + CSP `nonce`) |
 | `GET` | `/payments/failure` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/failure` o deep link móvil autorizado (`deliverypro://payments/failure`) |
 | `GET` | `/payments/pending` | Pública | Sincroniza el pago si llega `payment_id`/`collection_id` y redirige (`302`) a `FRONTEND_URL/payments/pending` o deep link móvil autorizado (`deliverypro://payments/pending`) |
@@ -173,7 +175,8 @@ src/
 ### 🛵 Repartidores (`/delivery`)
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/delivery/profile` | JWT (`CLIENT`/`DELIVERY`) | Enviar solicitud de perfil de repartidor (inicia en `PENDING` hasta aprobación de Admin; permite re-postular si fue `REJECTED`) |
+| `GET` | `/delivery/config` | Pública | Consultar si las postulaciones públicas para repartidores están habilitadas (`RIDER_APPLICATIONS_ENABLED`, por defecto `false`) |
+| `POST` | `/delivery/profile` | JWT (`CLIENT`/`DELIVERY`) | Enviar solicitud de perfil de repartidor (bloqueada con `403` para `CLIENT` cuando `RIDER_APPLICATIONS_ENABLED=false`; siempre permitida para usuarios `DELIVERY` asignados por Admin) |
 | `GET` | `/delivery/profile` | JWT (`CLIENT`/`DELIVERY`) | Consultar mi perfil o estado de solicitud de repartidor |
 | `GET` | `/delivery/profiles` | JWT + Admin | Listar solicitudes y perfiles de repartidores (filtro opcional `?status=PENDING\|APPROVED\|REJECTED`) |
 | `PATCH` | `/delivery/profiles/:id/status` | JWT + Admin | Aprobar o rechazar solicitud de repartidor (promueve `CLIENT → DELIVERY` al aprobar) |

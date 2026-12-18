@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
@@ -31,7 +32,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { extractErrorMessage } from '@/api/axios.client';
 import { getMyAddressesApi } from '@/api/endpoints/addresses.api';
 import { getCartApi } from '@/api/endpoints/cart.api';
-import { createOrderApi, payOrderApi } from '@/api/endpoints/orders.api';
+import {
+  createOrderApi,
+  getPaymentMethodsApi,
+  payOrderApi,
+} from '@/api/endpoints/orders.api';
 import { updateUserApi } from '@/api/endpoints/users.api';
 import { CouponBox } from '@/components/cart/CouponBox';
 import { Button } from '@/components/ui/Button';
@@ -133,6 +138,30 @@ export default function CheckoutScreen() {
     queryFn: getMyAddressesApi,
     enabled: isAuthenticated,
   });
+
+  const { data: paymentMethods } = useQuery({
+    queryKey: ['payment-methods'],
+    queryFn: async () => {
+      try {
+        return await getPaymentMethodsApi();
+      } catch {
+        return {
+          mercadopago: { enabled: true, mode: 'production' as const },
+          cashOnDelivery: { enabled: true },
+        };
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const isMercadoPagoEnabled = paymentMethods?.mercadopago?.enabled ?? true;
+
+  useEffect(() => {
+    if (!isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO') {
+      setPaymentMethod('CASH_ON_DELIVERY');
+    }
+  }, [isMercadoPagoEnabled, paymentMethod]);
 
   useEffect(() => {
     setInlinePhone(user?.phone ?? '');
@@ -283,14 +312,39 @@ export default function CheckoutScreen() {
         });
         setProcessingMp(true);
         try {
-          const payRes = await payOrderApi(order._id);
+          const mobileReturnUrl =
+            Platform.OS === 'web' ? undefined : Linking.createURL('payments');
+          const payRes = await payOrderApi(
+            order._id,
+            Platform.OS === 'web'
+              ? { platform: 'web' }
+              : { platform: 'mobile', returnUrl: mobileReturnUrl },
+          );
           if (payRes.paymentUrl) {
             if (Platform.OS === 'web') {
               if (openExternalPaymentUrlOnWeb(payRes.paymentUrl)) {
                 return;
               }
             }
-            await WebBrowser.openBrowserAsync(payRes.paymentUrl);
+            const authRes = await WebBrowser.openAuthSessionAsync(
+              payRes.paymentUrl,
+              mobileReturnUrl ?? 'deliverypro://payments',
+            );
+            if (authRes.type === 'success' && authRes.url) {
+              const parsed = Linking.parse(authRes.url);
+              const pathParts = (parsed.path ?? '').split('/').filter(Boolean);
+              const outcome = pathParts[pathParts.length - 1] || 'success';
+              const q = (parsed.queryParams ?? {}) as Record<string, string>;
+              router.replace({
+                pathname: '/payments/[status]',
+                params: {
+                  status: outcome,
+                  external_reference: q.external_reference || order._id,
+                  payment_id: q.payment_id || q.collection_id || '',
+                },
+              });
+              return;
+            }
             toast.info('Revisa el estado de tu pago en el detalle del pedido');
           }
         } catch (err) {
@@ -777,17 +831,24 @@ export default function CheckoutScreen() {
               {/* Opción MercadoPago (naranja igual que Web) */}
               <Pressable
                 accessibilityRole="radio"
-                accessibilityState={{ checked: paymentMethod === 'MERCADOPAGO' }}
-                onPress={() => setPaymentMethod('MERCADOPAGO')}
+                accessibilityState={{
+                  checked: paymentMethod === 'MERCADOPAGO',
+                  disabled: !isMercadoPagoEnabled,
+                }}
+                disabled={!isMercadoPagoEnabled}
+                onPress={() => {
+                  if (isMercadoPagoEnabled) setPaymentMethod('MERCADOPAGO');
+                }}
                 style={[
                   styles.methodOption,
                   {
+                    opacity: isMercadoPagoEnabled ? 1 : 0.58,
                     backgroundColor:
-                      paymentMethod === 'MERCADOPAGO'
+                      isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO'
                         ? colors.primarySoft
                         : colors.surfaceMuted,
                     borderColor:
-                      paymentMethod === 'MERCADOPAGO'
+                      isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO'
                         ? colors.primary
                         : colors.borderStrong,
                   },
@@ -798,33 +859,45 @@ export default function CheckoutScreen() {
                     styles.methodIconBox,
                     {
                       backgroundColor:
-                        paymentMethod === 'MERCADOPAGO'
+                        isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO'
                           ? colors.primary
                           : colors.surface,
                     },
                   ]}
                 >
-                  <CreditCard
-                    size={20}
-                    color={
-                      paymentMethod === 'MERCADOPAGO'
-                        ? '#FFFFFF'
-                        : colors.textSecondary
-                    }
-                    strokeWidth={2.1}
-                  />
+                  {isMercadoPagoEnabled ? (
+                    <CreditCard
+                      size={20}
+                      color={
+                        paymentMethod === 'MERCADOPAGO'
+                          ? '#FFFFFF'
+                          : colors.textSecondary
+                      }
+                      strokeWidth={2.1}
+                    />
+                  ) : (
+                    <Lock
+                      size={18}
+                      color={colors.textMuted}
+                      strokeWidth={2.1}
+                    />
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.methodTitle, { color: colors.text }]}>
-                    Pago en Línea (MercadoPago)
+                    {isMercadoPagoEnabled
+                      ? 'Pago en Línea (MercadoPago)'
+                      : 'MercadoPago · No disponible'}
                   </Text>
                   <Text
                     style={[styles.methodSub, { color: colors.textSecondary }]}
                   >
-                    Tarjeta crédito/débito, PSE o Nequi · Pago anticipado seguro
+                    {isMercadoPagoEnabled
+                      ? 'Tarjeta crédito/débito, PSE o Nequi · Pago anticipado seguro'
+                      : 'Temporalmente deshabilitado. Puedes pagar en efectivo contraentrega.'}
                   </Text>
                 </View>
-                {paymentMethod === 'MERCADOPAGO' ? (
+                {isMercadoPagoEnabled && paymentMethod === 'MERCADOPAGO' ? (
                   <CheckCircle2
                     size={20}
                     color={colors.primary}

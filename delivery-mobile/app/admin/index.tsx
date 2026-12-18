@@ -9,12 +9,14 @@ import {
   Clock,
   MapPin,
   Phone,
+  Truck,
   User as UserIcon,
   XCircle,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -33,6 +35,7 @@ import { OrderStatusBadge, PaymentMethodBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from '@/store/useToastStore';
 import { FONTS, useAppTheme } from '@/theme/colors';
 import type { OrderStatus } from '@/types/api.types';
@@ -82,6 +85,7 @@ function resolveUser(
 export default function AdminOrdersScreen() {
   const colors = useAppTheme();
   const queryClient = useQueryClient();
+  const { user: currentAdmin } = useAuthStore();
 
   const [filterKey, setFilterKey] = useState<OrdersFilterKey>('TO_CONFIRM');
   const [page, setPage] = useState(1);
@@ -126,18 +130,33 @@ export default function AdminOrdersScreen() {
     mutationFn: ({
       orderId,
       status,
+      deliveryId,
     }: {
       orderId: string;
       status: OrderStatus;
-    }) => updateOrderStatusAdminApi(orderId, status),
+      deliveryId?: string;
+    }) => updateOrderStatusAdminApi(orderId, status, deliveryId),
     onSuccess: (updated, vars) => {
       void queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['delivery-available'] });
       const shortId = updated._id.slice(-6).toUpperCase();
-      if (vars.status === 'CONFIRMED') {
+      if (vars.status === 'PAID') {
+        toast.success(`Pedido #${shortId} marcado como pagado`);
+      } else if (vars.status === 'CONFIRMED') {
         toast.success(`Pedido #${shortId} confirmado`, {
-          description: 'Ya quedó disponible en vivo para los repartidores.',
+          description: 'Listo para despacharlo a entrega.',
+        });
+      } else if (vars.status === 'OUT_FOR_DELIVERY') {
+        toast.success(`Pedido #${shortId} en camino`, {
+          description: 'El cliente ya recibió la notificación de despacho.',
+        });
+      } else if (vars.status === 'DELIVERED') {
+        toast.success(`Pedido #${shortId} entregado`, {
+          description:
+            updated.paymentMethod === 'CASH_ON_DELIVERY'
+              ? 'Pago en efectivo registrado automáticamente.'
+              : 'Entrega completada correctamente.',
         });
       } else if (vars.status === 'CANCELLED') {
         toast.info(`Pedido #${shortId} cancelado`, {
@@ -158,6 +177,25 @@ export default function AdminOrdersScreen() {
   const handleConfirmOrder = (order: Order) => {
     setUpdatingOrderId(order._id);
     statusMutation.mutate({ orderId: order._id, status: 'CONFIRMED' });
+  };
+
+  const handleMarkPaidOrder = (order: Order) => {
+    setUpdatingOrderId(order._id);
+    statusMutation.mutate({ orderId: order._id, status: 'PAID' });
+  };
+
+  const handleDispatchOrder = (order: Order) => {
+    setUpdatingOrderId(order._id);
+    statusMutation.mutate({
+      orderId: order._id,
+      status: 'OUT_FOR_DELIVERY',
+      deliveryId: currentAdmin?._id,
+    });
+  };
+
+  const handleDeliverOrder = (order: Order) => {
+    setUpdatingOrderId(order._id);
+    statusMutation.mutate({ orderId: order._id, status: 'DELIVERED' });
   };
 
   const handleCancelOrder = (order: Order) => {
@@ -194,11 +232,11 @@ export default function AdminOrdersScreen() {
       >
         <View style={styles.headerBlock}>
           <Text style={[styles.screenTitle, { color: colors.text }]}>
-            Confirmación de Pedidos
+            Gestión y Despacho de Pedidos
           </Text>
           <Text style={[styles.screenSub, { color: colors.textSecondary }]}>
-            Confirma pedidos al instante para enviarlos a los repartidores. El
-            despacho avanzado y analíticas están en el Panel Web.
+            Confirma, despacha tú mismo y marca como entregados los pedidos
+            directamente desde tu celular.
           </Text>
         </View>
 
@@ -267,6 +305,9 @@ export default function AdminOrdersScreen() {
                 order.paymentMethod ?? 'MERCADOPAGO',
               );
               const canConfirm = transitions.includes('CONFIRMED');
+              const canMarkPaid = transitions.includes('PAID');
+              const canDispatch = transitions.includes('OUT_FOR_DELIVERY');
+              const canDeliver = transitions.includes('DELIVERED');
               const canCancel = transitions.includes('CANCELLED');
               const isBusy =
                 statusMutation.isPending && updatingOrderId === order._id;
@@ -327,7 +368,13 @@ export default function AdminOrdersScreen() {
                         {client?.name || 'Cliente'}
                       </Text>
                       {client?.phone ? (
-                        <View style={styles.phoneChip}>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() =>
+                            void Linking.openURL(`tel:${client.phone}`)
+                          }
+                          style={styles.phoneChip}
+                        >
                           <Phone
                             size={12}
                             color={colors.primary}
@@ -338,7 +385,7 @@ export default function AdminOrdersScreen() {
                           >
                             {client.phone}
                           </Text>
-                        </View>
+                        </Pressable>
                       ) : null}
                     </View>
 
@@ -444,7 +491,7 @@ export default function AdminOrdersScreen() {
                           { color: colors.secondary },
                         ]}
                       >
-                        Repartidor: {rider.name}
+                        Despacha: {rider.name}
                         {rider.phone ? ` · ${rider.phone}` : ''}
                       </Text>
                     </View>
@@ -459,7 +506,7 @@ export default function AdminOrdersScreen() {
                         },
                       ]}
                     >
-                      <Clock
+                      <Truck
                         size={14}
                         color={colors.secondary}
                         strokeWidth={2.1}
@@ -470,7 +517,7 @@ export default function AdminOrdersScreen() {
                           { color: colors.secondary },
                         ]}
                       >
-                        Publicado en bolsa de repartidores · Esperando mensajero
+                        Confirmado · Listo para despachar a entrega
                       </Text>
                     </View>
                   ) : null}
@@ -499,12 +546,16 @@ export default function AdminOrdersScreen() {
                   ) : null}
 
                   {/* Acciones rápidas de Admin Mobile */}
-                  {canConfirm || canCancel ? (
+                  {canConfirm ||
+                  canMarkPaid ||
+                  canDispatch ||
+                  canDeliver ||
+                  canCancel ? (
                     <View style={styles.actionsRow}>
                       {canConfirm ? (
                         <View style={{ flex: 1 }}>
                           <Button
-                            title="Confirmar y Enviar a Repartidores"
+                            title="Confirmar Pedido"
                             variant="primary"
                             size="md"
                             fullWidth
@@ -517,6 +568,66 @@ export default function AdminOrdersScreen() {
                               />
                             }
                             onPress={() => handleConfirmOrder(order)}
+                          />
+                        </View>
+                      ) : null}
+
+                      {!canConfirm && canMarkPaid ? (
+                        <View style={{ flex: 1 }}>
+                          <Button
+                            title="Marcar Pagado"
+                            variant="primary"
+                            size="md"
+                            fullWidth
+                            loading={isBusy}
+                            leftIcon={
+                              <CheckCircle2
+                                size={16}
+                                color="#FFFFFF"
+                                strokeWidth={2.3}
+                              />
+                            }
+                            onPress={() => handleMarkPaidOrder(order)}
+                          />
+                        </View>
+                      ) : null}
+
+                      {canDispatch ? (
+                        <View style={{ flex: 1 }}>
+                          <Button
+                            title="Despachar (yo mismo)"
+                            variant="secondary"
+                            size="md"
+                            fullWidth
+                            loading={isBusy}
+                            leftIcon={
+                              <Truck
+                                size={16}
+                                color="#FFFFFF"
+                                strokeWidth={2.2}
+                              />
+                            }
+                            onPress={() => handleDispatchOrder(order)}
+                          />
+                        </View>
+                      ) : null}
+
+                      {canDeliver ? (
+                        <View style={{ flex: 1 }}>
+                          <Button
+                            title="Marcar Entregado"
+                            variant="secondary"
+                            size="md"
+                            fullWidth
+                            loading={isBusy}
+                            leftIcon={
+                              <CheckCircle2
+                                size={16}
+                                color="#FFFFFF"
+                                strokeWidth={2.3}
+                              />
+                            }
+                            onPress={() => handleDeliverOrder(order)}
                           />
                         </View>
                       ) : null}

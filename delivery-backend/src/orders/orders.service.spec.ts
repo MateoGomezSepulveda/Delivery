@@ -591,6 +591,94 @@ describe('OrdersService', () => {
       expect(order.paymentStatus).toBe(PaymentStatus.PENDING);
     });
 
+    it('permite al ADMIN auto-despachar un pedido a OUT_FOR_DELIVERY sin repartidor externo y asignar un deliveryId con rol ADMIN', async () => {
+      const adminId = '64a000000000000000000088';
+      const order = {
+        ...mockOrder,
+        status: OrderStatus.CONFIRMED,
+        deliveryId: undefined as string | undefined,
+        save: jest.fn().mockImplementation(function (this: any) {
+          return Promise.resolve({
+            ...this,
+            userId: mockUserId,
+          });
+        }),
+      };
+      mockOrderModel.findById.mockResolvedValueOnce(order);
+
+      await service.updateStatus(
+        mockOrderId,
+        OrderStatus.OUT_FOR_DELIVERY,
+        undefined,
+        { userId: adminId, role: 'ADMIN' },
+      );
+
+      expect(order.deliveryId).toBe(adminId);
+      expect(order.status).toBe(OrderStatus.OUT_FOR_DELIVERY);
+      expect(order.save).toHaveBeenCalled();
+
+      const orderExplicitAdmin = {
+        ...mockOrder,
+        status: OrderStatus.CONFIRMED,
+        deliveryId: undefined as string | undefined,
+        save: jest.fn().mockImplementation(function (this: any) {
+          return Promise.resolve({
+            ...this,
+            userId: mockUserId,
+          });
+        }),
+      };
+      mockOrderModel.findById.mockResolvedValueOnce(orderExplicitAdmin);
+      mockUsersService.findOne
+        .mockResolvedValueOnce({ _id: adminId, role: 'ADMIN' })
+        .mockResolvedValueOnce({
+          email: 'client@test.com',
+          role: 'CLIENT',
+          fcmTokens: [],
+        });
+
+      await service.updateStatus(
+        mockOrderId,
+        OrderStatus.OUT_FOR_DELIVERY,
+        adminId,
+      );
+
+      expect(orderExplicitAdmin.deliveryId).toBe(adminId);
+      expect(orderExplicitAdmin.status).toBe(OrderStatus.OUT_FOR_DELIVERY);
+    });
+
+    it('permite cambiar una orden PENDING/FAILED de MercadoPago a CASH_ON_DELIVERY con cálculo de vueltas', async () => {
+      const order = {
+        ...mockOrder,
+        userId: { toString: () => mockUserId },
+        total: 35000,
+        status: OrderStatus.FAILED,
+        paymentMethod: PaymentMethod.MERCADOPAGO,
+        paymentStatus: PaymentStatus.FAILED,
+        paymentUrl: 'https://mp.test/checkout',
+        cashAmountGiven: null as number | null,
+        changeDue: 0,
+        save: jest.fn().mockImplementation(function (this: any) {
+          return Promise.resolve(this);
+        }),
+      };
+      mockOrderModel.findById.mockResolvedValueOnce(order);
+
+      const switched = await service.switchPaymentMethod(
+        mockOrderId,
+        mockUserId,
+        PaymentMethod.CASH_ON_DELIVERY,
+        50000,
+      );
+
+      expect(switched.paymentMethod).toBe(PaymentMethod.CASH_ON_DELIVERY);
+      expect(switched.status).toBe(OrderStatus.PENDING);
+      expect(switched.paymentStatus).toBe(PaymentStatus.PENDING);
+      expect(switched.cashAmountGiven).toBe(50000);
+      expect(switched.changeDue).toBe(15000);
+      expect(switched.paymentUrl).toBeUndefined();
+    });
+
     it('marca paymentStatus = PAID y paidAt al entregar un pedido contraentrega en efectivo', async () => {
       const order = {
         ...mockOrder,

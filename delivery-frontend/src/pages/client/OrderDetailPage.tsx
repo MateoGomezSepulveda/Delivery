@@ -23,6 +23,7 @@ import {
   getAllowedOrderTransitions,
   getOrderByIdApi,
   payOrderApi,
+  switchOrderPaymentMethodApi,
   updateOrderStatusAdminApi,
 } from '@/api/endpoints/orders.api';
 import { clearRecentProductMutations } from '@/api/endpoints/products.api';
@@ -109,6 +110,15 @@ const CASH_TIMELINE_STEPS: {
   },
 ];
 
+const ADMIN_ACTION_LABELS: Partial<Record<OrderStatus, string>> = {
+  PAID: 'Marcar Pagado',
+  CONFIRMED: 'Confirmar Pedido',
+  OUT_FOR_DELIVERY: 'Despachar (yo mismo)',
+  DELIVERED: 'Marcar Entregado',
+  CANCELLED: 'Cancelar',
+  PENDING: 'Reabrir',
+};
+
 function getStepIndex(
   steps: { key: OrderStatus }[],
   status: OrderStatus,
@@ -152,6 +162,25 @@ export function OrderDetailPage() {
     },
     onError: (err) => {
       toast.error('Error al generar preferencia de MercadoPago', {
+        description: extractErrorMessage(err),
+      });
+    },
+  });
+
+  const switchToCashMutation = useMutation({
+    mutationFn: () =>
+      switchOrderPaymentMethodApi(id, { paymentMethod: 'CASH_ON_DELIVERY' }),
+    onSuccess: (updatedOrder) => {
+      queryClient.setQueryData(['order', id], updatedOrder);
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      toast.success('Cambiado a Efectivo Contraentrega', {
+        description:
+          'Tu pedido quedó listo para confirmación. Pagas en efectivo al recibirlo.',
+      });
+    },
+    onError: (err) => {
+      toast.error('No se pudo cambiar el método de pago', {
         description: extractErrorMessage(err),
       });
     },
@@ -403,7 +432,7 @@ export function OrderDetailPage() {
                   isLoading={adminStatusMutation.isPending}
                   onClick={() => adminStatusMutation.mutate(nextSt)}
                 >
-                  Pasar a {nextSt}
+                  {ADMIN_ACTION_LABELS[nextSt] ?? `Pasar a ${nextSt}`}
                 </Button>
               ))}
             </div>
@@ -600,15 +629,27 @@ export function OrderDetailPage() {
             {/* Payment & Cancellation Actions */}
             <div className="space-y-3">
               {canPay && (
-                <Button
-                  variant="primary"
-                  className="w-full"
-                  isLoading={payMutation.isPending}
-                  onClick={() => payMutation.mutate()}
-                  leftIcon={<CreditCard className="w-4 h-4" />}
-                >
-                  Pagar Ahora con MercadoPago
-                </Button>
+                <>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    isLoading={payMutation.isPending}
+                    onClick={() => payMutation.mutate()}
+                    leftIcon={<CreditCard className="w-4 h-4" />}
+                  >
+                    Pagar Ahora con MercadoPago
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    isLoading={switchToCashMutation.isPending}
+                    onClick={() => switchToCashMutation.mutate()}
+                    leftIcon={<Banknote className="w-4 h-4 text-emerald-600" />}
+                  >
+                    Cambiar a Efectivo Contraentrega
+                  </Button>
+                </>
               )}
 
               {canCancel && (

@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
@@ -50,6 +52,12 @@ describe('DeliveryService', () => {
     changeRole: jest.fn(),
   };
 
+  const mockConfigService = {
+    get: jest.fn((key: string) =>
+      key === 'RIDER_APPLICATIONS_ENABLED' ? 'true' : undefined,
+    ),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -61,11 +69,15 @@ describe('DeliveryService', () => {
         { provide: getModelToken(Order.name), useValue: mockOrderModel },
         { provide: EventsGateway, useValue: mockEventsGateway },
         { provide: UsersService, useValue: mockUsersService },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
 
     service = module.get<DeliveryService>(DeliveryService);
     jest.clearAllMocks();
+    mockConfigService.get.mockImplementation((key: string) =>
+      key === 'RIDER_APPLICATIONS_ENABLED' ? 'true' : undefined,
+    );
   });
 
   it('should be defined', () => {
@@ -73,6 +85,44 @@ describe('DeliveryService', () => {
   });
 
   describe('createProfile & Admin approval', () => {
+    it('bloquea con ForbiddenException a CLIENT cuando RIDER_APPLICATIONS_ENABLED es false (por defecto)', async () => {
+      mockConfigService.get.mockReturnValueOnce('false');
+      mockUsersService.findOne.mockResolvedValueOnce({
+        _id: 'u-client',
+        role: Role.CLIENT,
+      });
+
+      await expect(
+        service.createProfile('u-client', {
+          vehicleType: VehicleType.MOTO,
+          plate: 'ABC-123',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockDeliveryProfileModel.create).not.toHaveBeenCalled();
+    });
+
+    it('permite crear perfil APPROVED a un usuario DELIVERY asignado por Admin aunque RIDER_APPLICATIONS_ENABLED sea false', async () => {
+      mockConfigService.get.mockReturnValueOnce('false');
+      mockUsersService.findOne.mockResolvedValueOnce({
+        _id: 'u-rider',
+        role: Role.DELIVERY,
+        phone: '+573001112233',
+      });
+      mockDeliveryProfileModel.findOne.mockResolvedValueOnce(null);
+      mockDeliveryProfileModel.create.mockImplementationOnce(async (doc) => ({
+        _id: 'prof-rider',
+        ...doc,
+      }));
+
+      const res = await service.createProfile('u-rider', {
+        vehicleType: VehicleType.MOTO,
+        plate: 'XYZ-789',
+      });
+
+      expect(res.status).toBe(DeliveryProfileStatus.APPROVED);
+      expect(service.isRiderApplicationsEnabled()).toBe(false);
+    });
+
     it('crea solicitud en estado PENDING para CLIENT sin promover automáticamente a DELIVERY', async () => {
       mockDeliveryProfileModel.findOne.mockResolvedValueOnce(null);
       mockUsersService.findOne.mockResolvedValueOnce({

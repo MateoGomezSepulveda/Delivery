@@ -3,9 +3,11 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -45,7 +47,19 @@ export class DeliveryService implements OnModuleInit {
     private orderModel: Model<OrderDocument>,
     private eventsGateway: EventsGateway,
     @Optional() private usersService?: UsersService,
+    @Optional() private configService?: ConfigService,
   ) {}
+
+  isRiderApplicationsEnabled(): boolean {
+    const raw = this.configService?.get<boolean | string>(
+      'RIDER_APPLICATIONS_ENABLED',
+    );
+    if (typeof raw === 'boolean') return raw;
+    if (typeof raw === 'string') {
+      return raw.trim().toLowerCase() === 'true';
+    }
+    return false;
+  }
 
   async onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
@@ -66,13 +80,23 @@ export class DeliveryService implements OnModuleInit {
    * Si tenía una solicitud REJECTED, le permite volver a postularse.
    */
   async createProfile(userId: string, dto: CreateDeliveryProfileDto) {
+    const user = this.usersService
+      ? await this.usersService.findOne(userId)
+      : null;
+
+    if (user?.role !== Role.DELIVERY && !this.isRiderApplicationsEnabled()) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'RIDER_APPLICATIONS_DISABLED',
+        message:
+          'Las postulaciones públicas para repartidores están temporalmente cerradas. Pronto habilitaremos nuevas convocatorias.',
+      });
+    }
+
     const existing = await this.deliveryProfileModel.findOne({ userId });
     const normalizedPlate =
       (dto.licensePlate ?? dto.plate ?? '').trim() || undefined;
 
-    const user = this.usersService
-      ? await this.usersService.findOne(userId)
-      : null;
     const normalizedPhone = dto.phone?.trim() || user?.phone || undefined;
 
     if (existing) {

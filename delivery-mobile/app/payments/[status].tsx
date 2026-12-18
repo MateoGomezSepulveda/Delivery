@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
@@ -111,7 +112,14 @@ export default function PaymentResultScreen() {
 
     setRetrying(true);
     try {
-      const { paymentUrl } = await payOrderApi(orderId);
+      const mobileReturnUrl =
+        Platform.OS === 'web' ? undefined : Linking.createURL('payments');
+      const { paymentUrl } = await payOrderApi(
+        orderId,
+        Platform.OS === 'web'
+          ? { platform: 'web' }
+          : { platform: 'mobile', returnUrl: mobileReturnUrl },
+      );
       if (paymentUrl) {
         if (Platform.OS === 'web') {
           const g = globalThis as unknown as {
@@ -122,7 +130,10 @@ export default function PaymentResultScreen() {
             return;
           }
         }
-        await WebBrowser.openBrowserAsync(paymentUrl);
+        await WebBrowser.openAuthSessionAsync(
+          paymentUrl,
+          mobileReturnUrl ?? 'deliverypro://payments',
+        );
       }
     } catch (err) {
       toast.error('No se pudo reiniciar MercadoPago', {

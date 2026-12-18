@@ -21,6 +21,7 @@ import { NotificationsService } from 'src/notifications/notifications.service';
 import { UsersService } from 'src/users/users.service';
 import { CouponsService } from 'src/coupons/coupons.service';
 import { ProductsService } from 'src/products/products.service';
+import { Role } from 'src/auth/roles.enum';
 import { normalizePhoneNumber } from 'src/common/utils/phone.util';
 import { EventsGateway } from '../events/events/events.gateway';
 import { QueuesService } from '../queues/queues.service';
@@ -162,6 +163,19 @@ export class OrdersService {
         code: 'PHONE_REQUIRED',
         message:
           'Debes registrar un número de celular válido antes de realizar un pedido.',
+      });
+    }
+
+    if (
+      paymentMethod === PaymentMethod.MERCADOPAGO &&
+      typeof this.paymentsService.isConfigured === 'function' &&
+      !this.paymentsService.isConfigured()
+    ) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'MERCADOPAGO_UNAVAILABLE',
+        message:
+          'El pago en línea con MercadoPago no está disponible temporalmente. Por favor selecciona Efectivo Contraentrega.',
       });
     }
 
@@ -430,6 +444,7 @@ export class OrdersService {
     orderId: string,
     status: OrderStatus,
     deliveryId?: string,
+    actor?: { userId?: string; role?: string },
   ) {
     const order = await this.orderModel.findById(orderId);
 
@@ -452,18 +467,26 @@ export class OrdersService {
 
     if (deliveryId) {
       const rider = await this.usersService.findOne(deliveryId);
-      if (!rider || rider.role !== 'DELIVERY') {
+      if (
+        !rider ||
+        (rider.role !== Role.DELIVERY && rider.role !== Role.ADMIN)
+      ) {
         throw new BadRequestException(
-          'El repartidor seleccionado no existe o no tiene rol DELIVERY.',
+          'El repartidor seleccionado no existe o no tiene rol DELIVERY ni ADMIN.',
         );
       }
       order.deliveryId = deliveryId;
     }
 
     if (status === OrderStatus.OUT_FOR_DELIVERY && !order.deliveryId) {
-      throw new BadRequestException(
-        'Debes asignar un repartidor (deliveryId) antes de marcar el pedido en camino (OUT_FOR_DELIVERY).',
-      );
+      if (actor?.role === Role.ADMIN && actor?.userId) {
+        // Permite que el Administrador se auto-asigne y despache el pedido directamente
+        order.deliveryId = actor.userId;
+      } else {
+        throw new BadRequestException(
+          'Debes asignar un repartidor (deliveryId) antes de marcar el pedido en camino (OUT_FOR_DELIVERY).',
+        );
+      }
     }
 
     order.status = status;
@@ -583,6 +606,73 @@ export class OrdersService {
     await order.save();
 
     return { paymentUrl };
+  }
+
+  async switchPaymentMethod(
+    orderId: string,
+    userId: string,
+    paymentMethod: PaymentMethod,
+    cashAmountGiven?: number,
+  ) {
+    const order = await this.orderModel.findById(orderId);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (order.userId.toString() !== userId) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (
+      order.status !== OrderStatus.PENDING &&
+      order.status !== OrderStatus.FAILED
+    ) {
+      throw new BadRequestException(
+        'Solo puedes cambiar el método de pago de pedidos en estado PENDING o FAILED.',
+      );
+    }
+
+    if (
+      paymentMethod === PaymentMethod.MERCADOPAGO &&
+      typeof this.paymentsService.isConfigured === 'function' &&
+      !this.paymentsService.isConfigured()
+    ) {
+      throw new BadRequestException(
+        'El pago en línea con MercadoPago no está disponible temporalmente.',
+      );
+    }
+
+    if (paymentMethod === PaymentMethod.CASH_ON_DELIVERY) {
+      let normalizedCashGiven: number | null = null;
+      let changeDue = 0;
+
+      if (cashAmountGiven !== undefined && cashAmountGiven !== null) {
+        if (cashAmountGiven < order.total) {
+          throw new BadRequestException(
+            'El monto en efectivo con el que vas a pagar no puede ser menor al total del pedido.',
+          );
+        }
+        normalizedCashGiven = Math.round(cashAmountGiven);
+        changeDue = Math.round(normalizedCashGiven - order.total);
+      }
+
+      order.paymentMethod = PaymentMethod.CASH_ON_DELIVERY;
+      order.status = OrderStatus.PENDING;
+      order.paymentStatus = PaymentStatus.PENDING;
+      order.cashAmountGiven = normalizedCashGiven;
+      order.changeDue = changeDue;
+      order.paymentUrl = undefined;
+    } else {
+      order.paymentMethod = PaymentMethod.MERCADOPAGO;
+      order.status = OrderStatus.PENDING;
+      order.paymentStatus = PaymentStatus.PENDING;
+      order.cashAmountGiven = null;
+      order.changeDue = 0;
+    }
+
+    const saved = await order.save();
+    this.eventsGateway.emitOrderStatusUpdate(saved.userId.toString(), saved);
+    return saved;
   }
 
   async verifyOrderPayment(orderId: string, user: any, paymentId: string) {

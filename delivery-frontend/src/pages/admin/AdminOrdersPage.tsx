@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  AlertTriangle,
   Archive,
   Banknote,
   Bike,
@@ -14,10 +13,12 @@ import {
   Clock,
   LayoutGrid,
   MapPin,
+  MessageCircle,
   PackageCheck,
   Phone,
   RefreshCw,
   Search,
+  ShieldCheck,
   TableProperties,
   Truck,
   User as UserIcon,
@@ -29,6 +30,7 @@ import {
   updateOrderStatusAdminApi,
 } from '@/api/endpoints/orders.api';
 import { getAllUsersApi } from '@/api/endpoints/users.api';
+import { useAuthStore } from '@/store/useAuthStore';
 import { extractErrorMessage } from '@/api/axios.client';
 import type { OrderStatus } from '@/types/api.types';
 import type { Order, OrderUserPopulated } from '@/types/order.types';
@@ -270,6 +272,7 @@ function DispatchOrderCard({
 export function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const { user: currentAdmin } = useAuthStore();
   const [viewMode, setViewMode] = useState<ViewMode>('kanban');
   const [mobileFilter, setMobileFilter] =
     useState<MobileOrdersFilterKey>('TO_CONFIRM');
@@ -420,8 +423,17 @@ export function AdminOrdersPage() {
 
   const handleTransition = (order: Order, status: OrderStatus) => {
     if (status === 'OUT_FOR_DELIVERY' && !order.deliveryId) {
+      // Si no hay repartidores externos activos, el Admin se auto-despacha en 1 clic
+      if (riders.length === 0) {
+        mutation.mutate({
+          id: order._id,
+          status,
+          deliveryId: currentAdmin?._id,
+        });
+        return;
+      }
       setPendingDispatchOrder(order);
-      setSelectedRiderId(riders[0]?._id ?? '');
+      setSelectedRiderId(currentAdmin?._id ?? riders[0]?._id ?? '');
       return;
     }
     mutation.mutate({ id: order._id, status });
@@ -435,10 +447,10 @@ export function AdminOrdersPage() {
           <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0">
               <h2 className="font-heading text-xl font-extrabold text-slate-900 dark:text-white">
-                Confirmación de Pedidos
+                Gestión y Despacho de Pedidos
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Confirma pedidos al instante para enviarlos a los repartidores.
+                Confirma, despacha tú mismo y marca como entregados los pedidos.
               </p>
             </div>
             <button
@@ -561,13 +573,25 @@ export function AdminOrdersPage() {
                           {client?.name || customerName(order)}
                         </span>
                         {client?.phone && (
-                          <a
-                            href={`tel:${client.phone}`}
-                            className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-orange-600 dark:text-orange-400"
-                          >
-                            <Phone className="w-3 h-3 shrink-0" />
-                            <span>{client.phone}</span>
-                          </a>
+                          <div className="ml-auto inline-flex items-center gap-2">
+                            <a
+                              href={`tel:${client.phone}`}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 dark:text-orange-400"
+                            >
+                              <Phone className="w-3 h-3 shrink-0" />
+                              <span>{client.phone}</span>
+                            </a>
+                            <a
+                              href={`https://wa.me/${client.phone.replace(/\D/g, '')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Escribir por WhatsApp a ${client.name || 'cliente'}`}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
+                            >
+                              <MessageCircle className="w-3 h-3 shrink-0" />
+                              <span>WhatsApp</span>
+                            </a>
+                          </div>
                         )}
                       </div>
                       <div className="flex items-start gap-1.5">
@@ -623,17 +647,16 @@ export function AdminOrdersPage() {
                       <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/80 dark:bg-blue-950/30 px-2.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
                         <Bike className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
-                          Repartidor: {assignedRiderName}
+                          Despacha: {assignedRiderName}
                           {rider?.phone ? ` · ${rider.phone}` : ''}
                         </span>
                       </div>
                     ) : order.status === 'CONFIRMED' ||
                       order.status === 'PREPARING' ? (
                       <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/80 dark:bg-blue-950/30 px-2.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <Truck className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Publicado en bolsa de repartidores · Esperando
-                          mensajero
+                          Confirmado · Listo para despachar a entrega
                         </span>
                       </div>
                     ) : null}
@@ -1087,7 +1110,7 @@ export function AdminOrdersPage() {
         </>
       )}
 
-      {/* Modal para asignar repartidor o confirmar despacho sin repartidor */}
+      {/* Modal para elegir quién despacha el pedido (Admin o repartidor asignado) */}
       <Modal
         isOpen={Boolean(pendingDispatchOrder)}
         onClose={() => setPendingDispatchOrder(null)}
@@ -1096,16 +1119,16 @@ export function AdminOrdersPage() {
       >
         {pendingDispatchOrder && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/30 p-3.5 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-blue-200 bg-blue-50 dark:border-blue-900/50 dark:bg-blue-950/30 p-3.5 flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200">
+              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">
-                  El pedido #{pendingDispatchOrder._id.slice(-6).toUpperCase()}{' '}
-                  no tiene repartidor asignado.
+                  Pedido #{pendingDispatchOrder._id.slice(-6).toUpperCase()}{' '}
+                  listo para salir a entrega.
                 </p>
                 <p className="mt-0.5">
-                  Selecciona un repartidor disponible para asignarlo al pedido o
-                  espera a que un mensajero lo tome desde la Rider App.
+                  Puedes despacharlo tú mismo con tu cuenta de Administrador o
+                  asignarlo a uno de tus repartidores registrados.
                 </p>
               </div>
             </div>
@@ -1115,7 +1138,7 @@ export function AdminOrdersPage() {
                 htmlFor="select-rider-dispatch"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400"
               >
-                Asignar repartidor
+                ¿Quién realiza esta entrega?
               </label>
               <select
                 id="select-rider-dispatch"
@@ -1123,7 +1146,9 @@ export function AdminOrdersPage() {
                 onChange={(e) => setSelectedRiderId(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm cursor-pointer"
               >
-                <option value="">Sin asignar (despacho manual)</option>
+                <option value={currentAdmin?._id ?? ''}>
+                  Despachar yo mismo ({currentAdmin?.name || 'Administrador'})
+                </option>
                 {riders.map((r) => (
                   <option key={r._id} value={r._id}>
                     {r.name} ({r.email})
