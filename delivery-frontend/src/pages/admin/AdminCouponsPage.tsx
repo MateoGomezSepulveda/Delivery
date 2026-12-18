@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Calendar, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
+import { Calendar, Copy, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
 import {
   createCouponApi,
   deleteCouponApi,
@@ -20,22 +20,33 @@ import { Badge } from '@/components/ui/Badge';
 interface CouponForm {
   code: string;
   discountType: DiscountType;
-  discountValue: number;
-  minOrderAmount: number;
-  maxDiscountAmount: number;
+  discountValue: string;
+  minOrderAmount: string;
+  maxDiscountAmount: string;
   expirationDate: string;
-  usageLimit: number;
+  usageLimit: string;
   isActive: boolean;
+}
+
+function defaultExpirationDate(): string {
+  const date = new Date();
+  date.setMonth(date.getMonth() + 3);
+  return date.toISOString().slice(0, 10);
+}
+
+function sanitizeNumericInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  return digits ? String(Number(digits)) : '';
 }
 
 const EMPTY: CouponForm = {
   code: '',
   discountType: 'PERCENTAGE',
-  discountValue: 10,
-  minOrderAmount: 0,
-  maxDiscountAmount: 0,
-  expirationDate: '',
-  usageLimit: 100,
+  discountValue: '10',
+  minOrderAmount: '',
+  maxDiscountAmount: '',
+  expirationDate: defaultExpirationDate(),
+  usageLimit: '',
   isActive: true,
 };
 
@@ -56,14 +67,37 @@ export function AdminCouponsPage() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
+      const cleanCode = form.code.trim().replace(/\s+/g, '').toUpperCase();
+      const parsedDiscount = Number(form.discountValue);
+      const parsedMinOrder = form.minOrderAmount
+        ? Number(form.minOrderAmount)
+        : 0;
+      const parsedMaxDiscount = form.maxDiscountAmount
+        ? Number(form.maxDiscountAmount)
+        : editing
+          ? null
+          : undefined;
+      const parsedUsageLimit = form.usageLimit
+        ? Number(form.usageLimit)
+        : editing
+          ? null
+          : undefined;
+
       const payload = {
-        code: form.code.trim().toUpperCase(),
+        code: cleanCode,
         discountType: form.discountType,
-        discountValue: Number(form.discountValue),
-        minOrderAmount: Number(form.minOrderAmount) || 0,
-        maxDiscountAmount: Number(form.maxDiscountAmount) || undefined,
-        expirationDate: new Date(`${form.expirationDate}T23:59:59`).toISOString(),
-        usageLimit: Number(form.usageLimit) || undefined,
+        discountValue: parsedDiscount,
+        minOrderAmount: parsedMinOrder,
+        ...(parsedMaxDiscount !== undefined
+          ? { maxDiscountAmount: parsedMaxDiscount }
+          : {}),
+        // Expira al final del día hora Colombia (UTC-5) para no vencer 5 horas antes
+        expirationDate: new Date(
+          `${form.expirationDate}T23:59:59-05:00`,
+        ).toISOString(),
+        ...(parsedUsageLimit !== undefined
+          ? { usageLimit: parsedUsageLimit }
+          : {}),
         isActive: form.isActive,
       };
       return editing
@@ -110,16 +144,27 @@ export function AdminCouponsPage() {
         ? {
             code: c.code,
             discountType: c.discountType,
-            discountValue: c.discountValue,
-            minOrderAmount: c.minOrderAmount ?? 0,
-            maxDiscountAmount: c.maxDiscountAmount ?? 0,
+            discountValue: String(c.discountValue),
+            minOrderAmount: c.minOrderAmount ? String(c.minOrderAmount) : '',
+            maxDiscountAmount: c.maxDiscountAmount
+              ? String(c.maxDiscountAmount)
+              : '',
             expirationDate: c.expirationDate.slice(0, 10),
-            usageLimit: c.usageLimit ?? 0,
+            usageLimit: c.usageLimit ? String(c.usageLimit) : '',
             isActive: c.isActive,
           }
-        : EMPTY,
+        : { ...EMPTY, expirationDate: defaultExpirationDate() },
     );
     setIsOpen(true);
+  };
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success(`Código ${code} copiado`);
+    } catch {
+      toast.info(`Código de cupón: ${code}`);
+    }
   };
 
   return (
@@ -288,12 +333,29 @@ export function AdminCouponsPage() {
                   </td>
                 </tr>
               )}
-              {coupons.map((c) => (
+              {coupons.map((c) => {
+                const expired =
+                  Boolean(c.expirationDate) &&
+                  new Date(c.expirationDate).getTime() < Date.now();
+                return (
                 <tr
                   key={c._id}
                   className="border-b last:border-0 border-slate-100 dark:border-slate-800"
                 >
-                  <td className="p-3 font-mono font-bold">{c.code}</td>
+                  <td className="p-3 font-mono font-bold">
+                    <div className="inline-flex items-center gap-1.5">
+                      <span>{c.code}</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCode(c.code)}
+                        aria-label={`Copiar código ${c.code}`}
+                        title="Copiar código"
+                        className="p-1 rounded-md text-slate-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
                   <td className="p-3">
                     {c.discountType === 'PERCENTAGE'
                       ? `${c.discountValue}%`
@@ -305,9 +367,39 @@ export function AdminCouponsPage() {
                   </td>
                   <td className="p-3">{c.expirationDate.slice(0, 10)}</td>
                   <td className="p-3">
-                    <Badge variant={c.isActive ? 'success' : 'neutral'}>
-                      {c.isActive ? 'Activo' : 'Inactivo'}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      {expired ? (
+                        <Badge variant="danger">Vencido</Badge>
+                      ) : c.isActive ? (
+                        <Badge variant="success">Activo</Badge>
+                      ) : (
+                        <Badge variant="neutral">Inactivo</Badge>
+                      )}
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={Boolean(c.isActive)}
+                        aria-label={`Activar o pausar cupón ${c.code}`}
+                        disabled={toggleActiveMutation.isPending}
+                        onClick={() =>
+                          toggleActiveMutation.mutate({
+                            id: c._id,
+                            isActive: !c.isActive,
+                          })
+                        }
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                          c.isActive
+                            ? 'bg-emerald-500'
+                            : 'bg-slate-300 dark:bg-slate-700'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
+                            c.isActive ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
                   </td>
                   <td className="p-3">
                     <div className="flex justify-end gap-1">
@@ -333,7 +425,8 @@ export function AdminCouponsPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -349,8 +442,17 @@ export function AdminCouponsPage() {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
+            const val = Number(form.discountValue);
             if (!form.code.trim() || !form.expirationDate) {
               toast.warning('Código y fecha de expiración son obligatorios');
+              return;
+            }
+            if (!form.discountValue || !Number.isFinite(val) || val <= 0) {
+              toast.warning('El valor del descuento debe ser mayor a 0');
+              return;
+            }
+            if (form.discountType === 'PERCENTAGE' && val > 100) {
+              toast.warning('El porcentaje no puede superar 100%');
               return;
             }
             saveMutation.mutate();
@@ -358,8 +460,14 @@ export function AdminCouponsPage() {
         >
           <Input
             label="Código"
+            placeholder="Ej. BIENVENIDA10"
             value={form.code}
-            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                code: e.target.value.replace(/\s+/g, '').toUpperCase(),
+              })
+            }
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -373,35 +481,51 @@ export function AdminCouponsPage() {
                 }
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm"
               >
-                <option value="PERCENTAGE">Porcentaje</option>
-                <option value="FIXED">Monto fijo</option>
+                <option value="PERCENTAGE">Porcentaje (%)</option>
+                <option value="FIXED">Monto fijo (COP)</option>
               </select>
             </div>
             <Input
-              label="Valor"
-              type="number"
-              min={0}
+              label={
+                form.discountType === 'PERCENTAGE'
+                  ? 'Valor (%)'
+                  : 'Valor (COP)'
+              }
+              type="text"
+              inputMode="numeric"
+              placeholder={form.discountType === 'PERCENTAGE' ? '10' : '10000'}
               value={form.discountValue}
               onChange={(e) =>
-                setForm({ ...form, discountValue: Number(e.target.value) })
+                setForm({
+                  ...form,
+                  discountValue: sanitizeNumericInput(e.target.value),
+                })
               }
             />
             <Input
-              label="Compra mínima"
-              type="number"
-              min={0}
+              label="Compra mínima (Opcional)"
+              type="text"
+              inputMode="numeric"
+              placeholder="0 (sin mínimo)"
               value={form.minOrderAmount}
               onChange={(e) =>
-                setForm({ ...form, minOrderAmount: Number(e.target.value) })
+                setForm({
+                  ...form,
+                  minOrderAmount: sanitizeNumericInput(e.target.value),
+                })
               }
             />
             <Input
-              label="Tope de descuento"
-              type="number"
-              min={0}
+              label="Tope de descuento (Opcional)"
+              type="text"
+              inputMode="numeric"
+              placeholder="Sin tope"
               value={form.maxDiscountAmount}
               onChange={(e) =>
-                setForm({ ...form, maxDiscountAmount: Number(e.target.value) })
+                setForm({
+                  ...form,
+                  maxDiscountAmount: sanitizeNumericInput(e.target.value),
+                })
               }
             />
             <Input
@@ -411,12 +535,16 @@ export function AdminCouponsPage() {
               onChange={(e) => setForm({ ...form, expirationDate: e.target.value })}
             />
             <Input
-              label="Límite de usos"
-              type="number"
-              min={0}
+              label="Límite de usos (Opcional)"
+              type="text"
+              inputMode="numeric"
+              placeholder="Ilimitado"
               value={form.usageLimit}
               onChange={(e) =>
-                setForm({ ...form, usageLimit: Number(e.target.value) })
+                setForm({
+                  ...form,
+                  usageLimit: sanitizeNumericInput(e.target.value),
+                })
               }
             />
           </div>

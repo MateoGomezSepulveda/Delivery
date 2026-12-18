@@ -8,8 +8,10 @@ import {
   CheckCircle2,
   CreditCard,
   ExternalLink,
+  Mail,
   MapPin,
   Navigation,
+  Printer,
   Star,
   X,
   XCircle,
@@ -31,7 +33,10 @@ import { extractErrorMessage } from '@/api/axios.client';
 import {
   cancelOrderApi,
   getOrderByIdApi,
+  getOrderInvoiceLinkApi,
+  type InvoicePrintFormat,
   payOrderApi,
+  sendOrderInvoiceApi,
   switchOrderPaymentMethodApi,
 } from '@/api/endpoints/orders.api';
 import { createReviewApi } from '@/api/endpoints/reviews.api';
@@ -161,6 +166,48 @@ export default function OrderDetailScreen() {
     },
     onError: (err) => {
       toast.error('No se pudo cambiar el método de pago', {
+        description: extractErrorMessage(err),
+      });
+    },
+  });
+
+  const sendInvoiceMutation = useMutation({
+    mutationFn: () => sendOrderInvoiceApi(String(id)),
+    onSuccess: (res) => {
+      if (res.sent) {
+        toast.success(`Factura ${res.invoiceNumber} enviada`, {
+          description: `Enviamos el correo con PDF Carta + Tirilla POS 80mm a ${res.to}.`,
+        });
+      } else {
+        toast.info(`Factura ${res.invoiceNumber} generada`, {
+          description: `Destino: ${res.to}.`,
+        });
+      }
+    },
+    onError: (err) => {
+      toast.error('No se pudo enviar la factura', {
+        description: extractErrorMessage(err),
+      });
+    },
+  });
+
+  const openInvoicePdfMutation = useMutation({
+    mutationFn: (format: InvoicePrintFormat) =>
+      getOrderInvoiceLinkApi(String(id), false, format),
+    onSuccess: async (res) => {
+      if (Platform.OS === 'web') {
+        const g = globalThis as unknown as {
+          window?: { open?: (u: string, t?: string, f?: string) => void };
+        };
+        if (g.window?.open) {
+          g.window.open(res.url, '_blank', 'noopener,noreferrer');
+          return;
+        }
+      }
+      await WebBrowser.openBrowserAsync(res.url);
+    },
+    onError: (err) => {
+      toast.error('No se pudo abrir la factura en PDF', {
         description: extractErrorMessage(err),
       });
     },
@@ -602,8 +649,20 @@ export default function OrderDetailScreen() {
               <Text style={[styles.finLabel, { color: colors.textSecondary }]}>
                 Domicilio
               </Text>
-              <Text style={[styles.finVal, { color: colors.text }]}>
-                {formatCurrency(order.deliveryFee ?? 5000)}
+              <Text
+                style={[
+                  styles.finVal,
+                  {
+                    color:
+                      order.deliveryFee && order.deliveryFee > 0
+                        ? colors.text
+                        : colors.success,
+                  },
+                ]}
+              >
+                {order.deliveryFee && order.deliveryFee > 0
+                  ? formatCurrency(order.deliveryFee)
+                  : 'GRATIS'}
               </Text>
             </View>
 
@@ -616,6 +675,64 @@ export default function OrderDetailScreen() {
               </Text>
             </View>
           </View>
+
+          {order.status !== 'CANCELLED' ? (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Tirilla POS 80mm"
+                    size="md"
+                    variant="outline"
+                    fullWidth
+                    loading={
+                      openInvoicePdfMutation.isPending &&
+                      openInvoicePdfMutation.variables === 'pos80'
+                    }
+                    leftIcon={
+                      <Printer
+                        size={15}
+                        color={colors.text}
+                        strokeWidth={2.2}
+                      />
+                    }
+                    onPress={() => openInvoicePdfMutation.mutate('pos80')}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="PDF Carta"
+                    size="md"
+                    variant="outline"
+                    fullWidth
+                    loading={
+                      openInvoicePdfMutation.isPending &&
+                      openInvoicePdfMutation.variables === 'letter'
+                    }
+                    leftIcon={
+                      <Printer
+                        size={15}
+                        color={colors.primary}
+                        strokeWidth={2.2}
+                      />
+                    }
+                    onPress={() => openInvoicePdfMutation.mutate('letter')}
+                  />
+                </View>
+              </View>
+              <Button
+                title="Enviar Factura por Correo"
+                size="md"
+                variant="outline"
+                fullWidth
+                loading={sendInvoiceMutation.isPending}
+                leftIcon={
+                  <Mail size={16} color={colors.primary} strokeWidth={2.2} />
+                }
+                onPress={() => sendInvoiceMutation.mutate()}
+              />
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 

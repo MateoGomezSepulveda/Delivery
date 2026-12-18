@@ -33,6 +33,7 @@ import type { Address, PaymentMethod } from '@/types/order.types';
 import { useCartDrawerStore } from '@/store/useCartDrawerStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { formatCurrency } from '@/utils/formatters';
+import { evaluateAppliedCoupon } from '@/utils/coupon';
 import { validatePhoneNumber } from '@/utils/phone';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -178,12 +179,12 @@ export function CheckoutPage() {
   const isRider = user?.role === 'DELIVERY';
   const riderDiscount =
     isRider && riderQuota?.eligible ? Math.round(subtotal * 0.1) : 0;
-  const discount = appliedCoupon
-    ? Math.min(
-        appliedCoupon.discountAmount,
-        Math.max(0, subtotal - riderDiscount),
-      )
-    : 0;
+  const couponEval = evaluateAppliedCoupon(
+    appliedCoupon,
+    subtotal,
+    riderDiscount,
+  );
+  const discount = couponEval.discountAmount;
   const appliedDeliveryFee = items.length > 0 ? deliveryFee : 0;
   const finalTotal =
     Math.max(0, subtotal - riderDiscount - discount) + appliedDeliveryFee;
@@ -307,7 +308,7 @@ export function CheckoutPage() {
       setIsRedirectingMp(payOnline);
       const createdOrder = await createOrderMutation.mutateAsync({
         addressToUse: trimmedAddress,
-        couponCode: appliedCoupon?.code,
+        couponCode: couponEval.eligible ? appliedCoupon?.code : undefined,
         method: paymentMethod,
         cashAmountGiven: parsedCashAmount,
       });

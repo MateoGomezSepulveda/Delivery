@@ -23,6 +23,7 @@ import { UpdateLocationDto } from './dto/update-location.dto';
 import { UpdateAvailabilityDto } from './dto/update-availability.dto';
 import { EventsGateway } from '../events/events/events.gateway';
 import { UsersService } from 'src/users/users.service';
+import { MailService } from 'src/mail/mail.service';
 import { Role } from 'src/auth/roles.enum';
 import { DEFAULT_DELIVERY_FEE } from 'src/orders/orders.service';
 
@@ -48,6 +49,7 @@ export class DeliveryService implements OnModuleInit {
     private eventsGateway: EventsGateway,
     @Optional() private usersService?: UsersService,
     @Optional() private configService?: ConfigService,
+    @Optional() private mailService?: MailService,
   ) {}
 
   isRiderApplicationsEnabled(): boolean {
@@ -352,6 +354,53 @@ export class DeliveryService implements OnModuleInit {
         updated.userId.toString(),
         updated,
       );
+
+      if (
+        updated.paymentMethod === PaymentMethod.CASH_ON_DELIVERY &&
+        !order.invoiceSentAt &&
+        this.mailService &&
+        this.usersService
+      ) {
+        void (async () => {
+          try {
+            const customer = await this.usersService!.findOne(
+              updated.userId.toString(),
+            );
+            if (!customer?.email) return;
+            await this.mailService!.sendOrderInvoiceEmail({
+              to: customer.email,
+              customerName: customer.name,
+              customerPhone: customer.phone,
+              orderId: (updated._id ?? orderId).toString(),
+              items: (updated.items ?? []).map((item) => ({
+                name: item.name,
+                quantity: item.quantity,
+                price: item.price,
+              })),
+              subtotal:
+                updated.subtotal ??
+                Math.max(0, updated.total - (updated.deliveryFee ?? 0)),
+              riderDiscount: updated.riderDiscount,
+              couponCode: updated.couponCode,
+              couponDiscount: updated.couponDiscount,
+              deliveryFee: updated.deliveryFee,
+              total: updated.total,
+              address: updated.address,
+              paymentMethod: updated.paymentMethod,
+              paymentStatus: updated.paymentStatus,
+              cashAmountGiven: updated.cashAmountGiven,
+              changeDue: updated.changeDue,
+              createdAt: (updated as any).createdAt,
+              paidAt: updated.paidAt,
+            });
+            await this.orderModel
+              .findByIdAndUpdate(orderId, { invoiceSentAt: new Date() })
+              .catch(() => undefined);
+          } catch {
+            // No bloqueamos la entrega si falla el correo
+          }
+        })();
+      }
     }
     return updated;
   }

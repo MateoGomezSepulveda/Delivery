@@ -1,4 +1,10 @@
-import { AlertTriangle, Eye, Plus, ShoppingBag, Wine } from 'lucide-react';
+import {
+  AlertTriangle,
+  Eye,
+  Plus,
+  ShoppingBag,
+  UtensilsCrossed,
+} from 'lucide-react';
 import type { Category, Product } from '@/types/catalog.types';
 import { formatCurrency } from '@/utils/formatters';
 import { getProductStockState } from '@/utils/inventory';
@@ -13,7 +19,7 @@ interface ProductCardProps {
 }
 
 const FALLBACK_PRODUCT_IMAGE =
-  'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=900&q=80';
+  'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80';
 
 export function ProductCard({
   product,
@@ -49,8 +55,8 @@ export function ProductCard({
           />
         ) : (
           <div className="h-full w-full flex flex-col items-center justify-center text-slate-400 gap-2">
-            <Wine className="w-8 h-8 text-orange-500/70" />
-            <span className="text-xs font-medium">Producto Selecto</span>
+            <UtensilsCrossed className="w-8 h-8 text-orange-500/70" />
+            <span className="text-xs font-medium">Quesos &amp; Charcutería</span>
           </div>
         )}
 

@@ -405,7 +405,7 @@ export function AdminProductsPage() {
                       alt={p.name}
                       onError={(e) => {
                         (e.currentTarget as HTMLImageElement).src =
-                          'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=200&q=80';
+                          'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=200&q=80';
                       }}
                       className={`h-14 w-14 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 ${
                         stockState.isOutOfStock ? 'grayscale opacity-55' : ''
@@ -589,7 +589,7 @@ export function AdminProductsPage() {
                             alt={p.name}
                             onError={(e) => {
                               (e.currentTarget as HTMLImageElement).src =
-                                'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=200&q=80';
+                                'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=200&q=80';
                             }}
                             className="h-10 w-10 rounded-lg object-cover bg-slate-100 shrink-0"
                           />
@@ -766,7 +766,7 @@ export function AdminProductsPage() {
                   alt="Vista previa"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src =
-                      'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=200&q=80';
+                      'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=200&q=80';
                   }}
                   className="h-full w-full object-cover"
                 />
@@ -838,7 +838,7 @@ export function AdminProductsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Nombre del producto"
-              placeholder="Ej. Whisky Buchanan's Deluxe 12 Años 750ml"
+              placeholder="Ej. Queso Doble Crema Artesanal 500g"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />

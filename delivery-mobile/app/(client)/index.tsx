@@ -10,7 +10,7 @@ import {
   Search,
   Sparkles,
   Store,
-  Wine,
+  UtensilsCrossed,
   X,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
@@ -222,9 +222,9 @@ export default function CatalogScreen() {
         >
           <View style={styles.heroTopRow}>
             <View style={styles.heroTitleRow}>
-              <Wine size={15} color="#FFFFFF" strokeWidth={2.3} />
+              <UtensilsCrossed size={15} color="#FFFFFF" strokeWidth={2.3} />
               <Text numberOfLines={1} style={styles.heroTitle}>
-                Licores, quesos y más
+                Quesos y charcutería
               </Text>
             </View>
             <View style={styles.heroEtaPill}>
@@ -234,7 +234,7 @@ export default function CatalogScreen() {
           </View>
 
           <Text numberOfLines={1} style={styles.heroSubtitle}>
-            Domicilio rápido · Pago online o en efectivo
+            Cadena de frío · Pago online o contraentrega
           </Text>
 
           {/* Barra de búsqueda compacta integrada en el Hero */}
@@ -246,7 +246,7 @@ export default function CatalogScreen() {
                 setSearchInput(txt);
                 setPage(1);
               }}
-              placeholder="Buscar whisky, cerveza, quesos..."
+              placeholder="Buscar queso, jamón, salami, tablas..."
               placeholderTextColor="#94A3B8"
               returnKeyType="search"
               style={styles.searchInput}

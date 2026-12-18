@@ -17,6 +17,7 @@ import type { Product } from '@/types/catalog.types';
 import { useCartDrawerStore } from '@/store/useCartDrawerStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { formatCurrency } from '@/utils/formatters';
+import { evaluateAppliedCoupon } from '@/utils/coupon';
 import { getProductStockState } from '@/utils/inventory';
 import { Drawer } from '@/components/ui/Drawer';
 import { Button } from '@/components/ui/Button';
@@ -32,6 +33,7 @@ export function CartDrawer() {
     openAddressModal,
     activeAddressLabel,
     appliedCoupon,
+    setAppliedCoupon,
   } = useCartDrawerStore();
 
   const { data: cart, isLoading } = useQuery({
@@ -58,9 +60,12 @@ export function CartDrawer() {
   const isRider = isAuthenticated && user?.role === 'DELIVERY';
   const riderDiscount =
     isRider && riderQuota?.eligible ? Math.round(subtotal * 0.1) : 0;
-  const discount = appliedCoupon
-    ? Math.min(appliedCoupon.discountAmount, Math.max(0, subtotal - riderDiscount))
-    : 0;
+  const couponEval = evaluateAppliedCoupon(
+    appliedCoupon,
+    subtotal,
+    riderDiscount,
+  );
+  const discount = couponEval.discountAmount;
   const appliedDeliveryFee = items.length > 0 ? deliveryFee : 0;
   const finalTotal =
     Math.max(0, subtotal - riderDiscount - discount) + appliedDeliveryFee;
@@ -130,7 +135,10 @@ export function CartDrawer() {
                 variant="outline"
                 size="sm"
                 isLoading={clearMutation.isPending}
-                onClick={() => clearMutation.mutate()}
+                onClick={() => {
+                  setAppliedCoupon(null);
+                  clearMutation.mutate();
+                }}
                 leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
                 className="px-2.5 sm:px-3"
               >
@@ -184,7 +192,7 @@ export function CartDrawer() {
         <EmptyState
           icon={<ShoppingBag className="w-7 h-7" />}
           title="Tu carrito está vacío"
-          description="Agrega licores, cigarrillos, quesos o pasabocas desde el catálogo para verlos aquí."
+          description="Agrega quesos frescos, madurados, embutidos o tablas de charcutería desde el catálogo para verlos aquí."
         />
       ) : (
         <div className="space-y-4">

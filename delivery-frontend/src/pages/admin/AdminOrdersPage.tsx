@@ -16,6 +16,7 @@ import {
   MessageCircle,
   PackageCheck,
   Phone,
+  Printer,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -204,12 +205,24 @@ function DispatchOrderCard({
   return (
     <article className="min-w-0 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 space-y-2 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
       <div className="flex items-center justify-between gap-2">
-        <Link
-          to={`/orders/${order._id}`}
-          className="font-mono text-xs font-extrabold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer truncate"
-        >
-          #{order._id.slice(-6).toUpperCase()}
-        </Link>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Link
+            to={`/orders/${order._id}`}
+            className="font-mono text-xs font-extrabold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer truncate"
+          >
+            #{order._id.slice(-6).toUpperCase()}
+          </Link>
+          {order.status !== 'CANCELLED' && (
+            <Link
+              to={`/orders/${order._id}?print=1`}
+              title="Imprimir factura"
+              aria-label={`Imprimir factura del pedido #${order._id.slice(-6).toUpperCase()}`}
+              className="p-1 rounded-md text-slate-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors cursor-pointer shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5" />
+            </Link>
+          )}
+        </div>
         <span className="text-sm font-extrabold text-slate-900 dark:text-white shrink-0">
           {formatCurrency(order.total)}
         </span>

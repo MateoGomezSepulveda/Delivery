@@ -10,7 +10,11 @@ import { NotificationsService } from 'src/notifications/notifications.service';
 import { CouponsService } from 'src/coupons/coupons.service';
 import { ProductsService } from 'src/products/products.service';
 import { EventsGateway } from '../events/events/events.gateway';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { OrderStatus } from './order-status.enum';
 import { PaymentMethod, PaymentStatus } from './payment-method.enum';
 
@@ -52,6 +56,8 @@ const mockOrder = {
 const mockOrderModel = {
   find: jest.fn(),
   findById: jest.fn(),
+  findOneAndUpdate: jest.fn(),
+  findByIdAndUpdate: jest.fn(),
   countDocuments: jest.fn(),
   // constructor para 'new this.orderModel(...)'
   prototype: { save: jest.fn() },
@@ -90,6 +96,26 @@ const mockPaymentsService = {
   verifyPayment: jest.fn(),
 };
 
+const mockMailService = {
+  sendOrderStatusEmail: jest.fn().mockResolvedValue(undefined),
+  sendOrderInvoiceEmail: jest.fn().mockResolvedValue({
+    sent: true,
+    invoiceNumber: 'DP-000099',
+    provider: 'smtp',
+  }),
+  generateInvoicePdfBuffer: jest.fn().mockResolvedValue({
+    buffer: Buffer.from('%PDF-1.3 mock'),
+    filename: 'Factura-DP-000099.pdf',
+    invoiceNumber: 'DP-000099',
+  }),
+  buildSignedInvoicePdfUrl: jest
+    .fn()
+    .mockReturnValue(
+      'https://api.deliveryproo.com/api/v1/orders/64a000000000000000000099/invoice-pdf/public?exp=9999999999&sig=abc',
+    ),
+  verifySignedInvoicePdf: jest.fn().mockReturnValue(true),
+};
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('OrdersService', () => {
@@ -109,7 +135,7 @@ describe('OrdersService', () => {
           provide: UsersService,
           useValue: mockUsersService,
         },
-        { provide: MailService, useValue: { sendOrderStatusEmail: jest.fn() } },
+        { provide: MailService, useValue: mockMailService },
         {
           provide: NotificationsService,
           useValue: { sendOrderStatusPush: jest.fn() },
@@ -150,6 +176,29 @@ describe('OrdersService', () => {
       ]),
     );
     mockProductsService.restoreStockForOrder.mockResolvedValue(undefined);
+    mockOrderModel.findOneAndUpdate.mockResolvedValue({
+      ...mockOrder,
+      invoiceSentAt: new Date(),
+    });
+    mockOrderModel.findByIdAndUpdate.mockResolvedValue({
+      ...mockOrder,
+      invoiceSentAt: new Date(),
+    });
+    mockMailService.sendOrderStatusEmail.mockResolvedValue(undefined);
+    mockMailService.sendOrderInvoiceEmail.mockResolvedValue({
+      sent: true,
+      invoiceNumber: 'DP-000099',
+      provider: 'smtp',
+    });
+    mockMailService.generateInvoicePdfBuffer.mockResolvedValue({
+      buffer: Buffer.from('%PDF-1.3 mock'),
+      filename: 'Factura-DP-000099.pdf',
+      invoiceNumber: 'DP-000099',
+    });
+    mockMailService.buildSignedInvoicePdfUrl.mockReturnValue(
+      'https://api.deliveryproo.com/api/v1/orders/64a000000000000000000099/invoice-pdf/public?exp=9999999999&sig=abc',
+    );
+    mockMailService.verifySignedInvoicePdf.mockReturnValue(true);
   });
 
   // ── createOrder ─────────────────────────────────────────────────────────────
@@ -169,8 +218,8 @@ describe('OrdersService', () => {
         },
       ]);
       expect(result).toBeDefined();
-      expect((result as any).deliveryFee).toBe(5000);
-      expect((result as any).total).toBe(35000);
+      expect((result as any).deliveryFee).toBe(0);
+      expect((result as any).total).toBe(30000);
       expect((result as any).totalCost).toBe(18000);
       expect((result as any).netProfit).toBe(12000);
       expect((result as any).items[0].costPrice).toBe(9000);
@@ -236,14 +285,14 @@ describe('OrdersService', () => {
       );
       expect(result.couponCode).toBe('BIENVENIDA20');
       expect(result.couponDiscount).toBe(6000);
-      expect(result.deliveryFee).toBe(5000);
-      expect(result.total).toBe(29000);
+      expect(result.deliveryFee).toBe(0);
+      expect(result.total).toBe(24000);
       expect(result.netProfit).toBe(6000);
     });
 
-    it('debe retornar la tarifa de domicilio base por defecto ($5.000 COP)', () => {
+    it('debe retornar la tarifa de domicilio base por defecto ($0 COP)', () => {
       expect(service.getDeliveryFeeEstimate()).toEqual({
-        deliveryFee: 5000,
+        deliveryFee: 0,
         currency: 'COP',
         pricingMode: 'FLAT',
       });
@@ -679,13 +728,14 @@ describe('OrdersService', () => {
       expect(switched.paymentUrl).toBeUndefined();
     });
 
-    it('marca paymentStatus = PAID y paidAt al entregar un pedido contraentrega en efectivo', async () => {
+    it('marca paymentStatus = PAID y paidAt al entregar un pedido contraentrega en efectivo y envía factura por correo', async () => {
       const order = {
         ...mockOrder,
         status: OrderStatus.OUT_FOR_DELIVERY,
         paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
         paymentStatus: PaymentStatus.PENDING,
         paidAt: null as Date | null,
+        invoiceSentAt: null as Date | null,
         save: jest.fn().mockImplementation(function (this: any) {
           return Promise.resolve({ ...this, userId: mockUserId });
         }),
@@ -697,6 +747,46 @@ describe('OrdersService', () => {
       expect(order.status).toBe(OrderStatus.DELIVERED);
       expect(order.paymentStatus).toBe(PaymentStatus.PAID);
       expect(order.paidAt).toBeInstanceOf(Date);
+      expect(mockOrderModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: mockOrderId, invoiceSentAt: null },
+        expect.objectContaining({
+          $set: expect.objectContaining({ invoiceSentAt: expect.any(Date) }),
+        }),
+        { new: true },
+      );
+      expect(mockMailService.sendOrderInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'test@test.com',
+          orderId: mockOrderId,
+          paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+          paymentStatus: PaymentStatus.PAID,
+        }),
+      );
+    });
+
+    it('libera el cupón y restaura el stock cuando el ADMIN cancela una orden con cupón aplicado', async () => {
+      const order = {
+        ...mockOrder,
+        status: OrderStatus.CONFIRMED,
+        items: [{ productId: '64a000000000000000000010', quantity: 2 }],
+        couponCode: 'BIENVENIDA20',
+        userId: { toString: () => mockUserId },
+        save: jest.fn().mockImplementation(function (this: any) {
+          return Promise.resolve(this);
+        }),
+      };
+      mockOrderModel.findById.mockResolvedValueOnce(order);
+
+      await service.updateStatus(mockOrderId, OrderStatus.CANCELLED);
+
+      expect(order.status).toBe(OrderStatus.CANCELLED);
+      expect(mockProductsService.restoreStockForOrder).toHaveBeenCalledWith(
+        order.items,
+      );
+      expect(mockCouponsService.releaseCoupon).toHaveBeenCalledWith(
+        mockUserId,
+        'BIENVENIDA20',
+      );
     });
   });
 
@@ -716,10 +806,19 @@ describe('OrdersService', () => {
 
       expect(result.paymentMethod).toBe(PaymentMethod.CASH_ON_DELIVERY);
       expect(result.paymentStatus).toBe(PaymentStatus.PENDING);
-      expect(result.deliveryFee).toBe(5000);
-      expect(result.total).toBe(35000);
+      expect(result.deliveryFee).toBe(0);
+      expect(result.total).toBe(30000);
       expect(result.cashAmountGiven).toBe(50000);
-      expect(result.changeDue).toBe(15000);
+      expect(result.changeDue).toBe(20000);
+      expect(mockMailService.sendOrderInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'test@test.com',
+          paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+          paymentStatus: PaymentStatus.PENDING,
+          cashAmountGiven: 50000,
+          changeDue: 20000,
+        }),
+      );
     });
 
     it('rechaza pedido en efectivo si cashAmountGiven no alcanza a cubrir productos + domicilio y restaura stock', async () => {
@@ -731,7 +830,7 @@ describe('OrdersService', () => {
           'Calle 123',
           undefined,
           PaymentMethod.CASH_ON_DELIVERY,
-          30000,
+          20000,
         ),
       ).rejects.toThrow(BadRequestException);
 
@@ -873,10 +972,115 @@ describe('OrdersService', () => {
 
       expect(res.data).toHaveLength(1);
       expect(service.getDeliveryFeeEstimate('Calle 1', 20000)).toEqual({
-        deliveryFee: 5000,
+        deliveryFee: 0,
         currency: 'COP',
         pricingMode: 'FLAT',
       });
+    });
+
+    it('sendOrderInvoice envía la factura al correo del comprador y marca invoiceSentAt', async () => {
+      const populatedOrder = {
+        ...mockOrder,
+        items: [{ name: 'Pizza', quantity: 2, price: 15000 }],
+        subtotal: 30000,
+        deliveryFee: 5000,
+        total: 35000,
+        paymentMethod: PaymentMethod.MERCADOPAGO,
+        paymentStatus: PaymentStatus.PAID,
+        userId: {
+          _id: { toString: () => mockUserId },
+          name: 'Mateo Comprador',
+          email: 'comprador@deliveryproo.com',
+          phone: '+573001234567',
+        },
+      };
+      const chain = { populate: jest.fn().mockReturnThis() };
+      chain.populate
+        .mockReturnValueOnce(chain)
+        .mockResolvedValueOnce(populatedOrder);
+      mockOrderModel.findById.mockReturnValueOnce(chain);
+
+      const res = await service.sendOrderInvoice(mockOrderId, {
+        userId: mockUserId,
+        role: 'CLIENT',
+      });
+
+      expect(res).toEqual({
+        sent: true,
+        to: 'comprador@deliveryproo.com',
+        invoiceNumber: 'DP-000099',
+        provider: 'smtp',
+      });
+      expect(mockMailService.sendOrderInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'comprador@deliveryproo.com',
+          customerName: 'Mateo Comprador',
+          orderId: mockOrderId,
+          total: 35000,
+        }),
+      );
+      expect(mockOrderModel.findByIdAndUpdate).toHaveBeenCalledWith(
+        mockOrderId,
+        expect.objectContaining({ invoiceSentAt: expect.any(Date) }),
+      );
+    });
+
+    it('getOrderInvoicePdf, getOrderInvoicePdfLink y getPublicOrderInvoicePdf generan PDF y validan firma HMAC', async () => {
+      const populatedOrder = {
+        ...mockOrder,
+        items: [{ name: 'Pizza', quantity: 2, price: 15000 }],
+        subtotal: 30000,
+        deliveryFee: 5000,
+        total: 35000,
+        paymentMethod: PaymentMethod.MERCADOPAGO,
+        paymentStatus: PaymentStatus.PAID,
+        userId: {
+          _id: { toString: () => mockUserId },
+          name: 'Restaurante Demo',
+          email: 'caja@restaurante.com',
+        },
+      };
+      const buildChain = () => {
+        const c = { populate: jest.fn().mockReturnThis() };
+        c.populate.mockReturnValueOnce(c).mockResolvedValueOnce(populatedOrder);
+        return c;
+      };
+
+      mockOrderModel.findById.mockReturnValueOnce(buildChain());
+      const pdfRes = await service.getOrderInvoicePdf(mockOrderId, {
+        userId: mockUserId,
+        role: 'CLIENT',
+      });
+      expect(pdfRes.filename).toBe('Factura-DP-000099.pdf');
+      expect(Buffer.isBuffer(pdfRes.buffer)).toBe(true);
+
+      mockOrderModel.findById.mockReturnValueOnce(buildChain());
+      const linkRes = await service.getOrderInvoicePdfLink(
+        mockOrderId,
+        {
+          userId: mockUserId,
+          role: 'CLIENT',
+        },
+        false,
+        'pos80',
+      );
+      expect(linkRes.url).toContain('/invoice-pdf/public?');
+      expect(linkRes.filename).toBe('Tirilla-POS-80mm-DP-000099.pdf');
+      expect(linkRes.format).toBe('pos80');
+
+      mockMailService.verifySignedInvoicePdf.mockReturnValueOnce(false);
+      await expect(
+        service.getPublicOrderInvoicePdf(mockOrderId, '123', 'bad-sig'),
+      ).rejects.toThrow(UnauthorizedException);
+
+      mockMailService.verifySignedInvoicePdf.mockReturnValueOnce(true);
+      mockOrderModel.findById.mockReturnValueOnce(buildChain());
+      const publicPdf = await service.getPublicOrderInvoicePdf(
+        mockOrderId,
+        '9999999999',
+        'valid-sig',
+      );
+      expect(publicPdf.invoiceNumber).toBe('DP-000099');
     });
   });
 });

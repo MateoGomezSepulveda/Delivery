@@ -3,12 +3,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  Flame,
+  FileText,
   ShieldCheck,
   Sparkles,
   Store,
   Truck,
-  Wine,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { getCategoriesApi } from '@/api/endpoints/categories.api';
 import {
@@ -176,7 +176,7 @@ export function CatalogPage() {
     onSuccess: () => {
       toast.success('¡Catálogo inicial cargado!', {
         description:
-          'Se agregaron las categorías y productos de licorería, cigarrillos y charcutería.',
+          'Se agregaron las categorías y productos de quesos y charcutería.',
       });
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -208,35 +208,40 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-8">
-      {/* Hero Marketplace Banner — Licorería, Cigarrillos & Charcutería */}
-      <section className="relative overflow-hidden rounded-3xl border border-orange-200/70 dark:border-orange-900/40 bg-gradient-to-r from-orange-600 via-orange-500 to-red-600 p-5 sm:p-10 text-white shadow-warm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+      {/* Hero Marketplace Banner — Quesos & Charcutería */}
+      <section className="relative overflow-hidden rounded-3xl border border-orange-200/70 dark:border-orange-900/40 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 p-5 sm:p-10 text-white shadow-warm">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[url('https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=1400&q=80')] bg-cover bg-center opacity-15 mix-blend-luminosity"
+        />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           <div className="max-w-2xl space-y-2.5 sm:space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md px-3 sm:px-3.5 py-1 text-[11px] sm:text-xs font-semibold">
-              <Wine className="w-3.5 h-3.5 shrink-0" />
-              <span>Licorería, Cigarrillos, Quesos & Pasabocas a Domicilio</span>
+              <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
+              <span>Quesos Frescos, Madurados &amp; Charcutería a Domicilio</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              Tus licores favoritos, cigarrillos y quesos selectos, directo a tu puerta.
+              Quesos selectos y charcutería artesanal, directo a tu puerta o restaurante.
             </h1>
             <p className="text-orange-50 text-sm sm:text-base leading-relaxed">
-              Encuentra whiskies, rones, aguardientes, cervezas bien frías, vinos,
-              cigarrillos, quesos madurados y pasabocas para compartir en minutos.
+              Encuentra quesos frescos, doble crema, madurados, jamones,
+              embutidos y tablas listas para compartir con cadena de frío
+              garantizada.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white">
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white">
               <Truck className="w-4 h-4 text-orange-100 shrink-0" />
               <span>Entrega Rápida</span>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white">
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white">
               <ShieldCheck className="w-4 h-4 text-orange-100 shrink-0" />
-              <span>Licores 100% Originales</span>
+              <span>Cadena de Frío</span>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white">
-              <Flame className="w-4 h-4 text-orange-100 shrink-0" />
-              <span>Cigarrillos, Quesos & Más</span>
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/15 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white">
+              <FileText className="w-4 h-4 text-orange-100 shrink-0" />
+              <span>Factura Carta &amp; POS</span>
             </div>
           </div>
         </div>
@@ -301,7 +306,7 @@ export function CatalogPage() {
           </div>
         ) : isProductsError ? (
           <EmptyState
-            icon={<Wine className="w-7 h-7" />}
+            icon={<UtensilsCrossed className="w-7 h-7" />}
             title="No pudimos cargar el catálogo en este momento"
             description="Por favor verifica tu conexión e intenta cargar nuevamente nuestros productos."
             action={
@@ -312,7 +317,7 @@ export function CatalogPage() {
           />
         ) : products.length === 0 ? (
           <EmptyState
-            icon={<Wine className="w-7 h-7" />}
+            icon={<UtensilsCrossed className="w-7 h-7" />}
             title={
               hasActiveFilters
                 ? 'No encontramos productos con esos filtros'
@@ -322,8 +327,8 @@ export function CatalogPage() {
               hasActiveFilters
                 ? 'Intenta ampliar el rango de precios, cambiar la categoría o limpiar la búsqueda.'
                 : user?.role === 'ADMIN'
-                  ? 'Haz clic en el botón de abajo para cargar las categorías de licores, cervezas, cigarrillos, quesos y snacks.'
-                  : 'Pronto tendremos nuevos licores, cigarrillos, quesos y pasabocas disponibles para ti.'
+                  ? 'Haz clic en el botón de abajo para cargar las categorías de quesos frescos, madurados y charcutería.'
+                  : 'Pronto tendremos nuevos quesos frescos, madurados y productos de charcutería disponibles para ti.'
             }
             action={
               hasActiveFilters ? (
@@ -337,7 +342,7 @@ export function CatalogPage() {
                   onClick={() => seedMutation.mutate()}
                   leftIcon={<Sparkles className="w-4 h-4" />}
                 >
-                  Cargar Catálogo de Licorería
+                  Cargar Catálogo de Quesos y Charcutería
                 </Button>
               ) : (
                 <Link to="/login">

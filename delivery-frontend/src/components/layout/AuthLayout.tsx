@@ -5,41 +5,45 @@ import {
   ShieldCheck,
   Sparkles,
   Truck,
-  Wine,
+  UtensilsCrossed,
 } from 'lucide-react';
 
 export function AuthLayout() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50">
       {/* Left Brand Showcase Column (Desktop) */}
-      <div className="hidden lg:flex lg:col-span-5 xl:col-span-6 relative overflow-hidden bg-gradient-to-br from-orange-600 via-orange-500 to-red-600 p-12 text-white flex-col justify-between">
-        <div className="flex items-center justify-between">
+      <div className="hidden lg:flex lg:col-span-5 xl:col-span-6 relative overflow-hidden bg-gradient-to-br from-orange-600 via-orange-500 to-amber-600 p-12 text-white flex-col justify-between">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[url('https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=1200&q=80')] bg-cover bg-center opacity-15 mix-blend-luminosity"
+        />
+        <div className="relative z-10 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 cursor-pointer">
             <div className="h-11 w-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/25 shadow-lg">
-              <Wine className="w-6 h-6 text-white" />
+              <UtensilsCrossed className="w-6 h-6 text-white" />
             </div>
             <div>
               <span className="font-heading text-xl font-extrabold tracking-tight">
                 DeliveryPro
               </span>
               <span className="block text-[10px] uppercase tracking-widest text-orange-100">
-                Licorería, Cigarrillos & Charcutería
+                Quesos &amp; Charcutería
               </span>
             </div>
           </Link>
         </div>
 
-        <div className="space-y-6 max-w-lg">
+        <div className="relative z-10 space-y-6 max-w-lg">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md px-3.5 py-1.5 text-xs font-semibold">
             <Sparkles className="w-4 h-4" />
-            <span>Licores, Cervezas, Cigarrillos, Quesos & Pasabocas</span>
+            <span>Quesos Frescos, Madurados &amp; Charcutería Selecta</span>
           </div>
           <h1 className="text-4xl font-extrabold leading-tight tracking-tight">
-            Todo para tus celebraciones y antojos, en minutos en tu puerta.
+            Lo mejor en quesos y charcutería, fresco y directo a tu puerta.
           </h1>
           <p className="text-orange-50 text-base leading-relaxed">
-            Inicia sesión o crea tu cuenta para pedir tus licores favoritos,
-            cigarrillos, quesos madurados y pasabocas con entrega rápida y
+            Inicia sesión o crea tu cuenta para pedir quesos frescos, madurados,
+            jamones, embutidos y tablas artesanales con entrega rápida y
             seguimiento en tiempo real.
           </p>
 
@@ -47,27 +51,29 @@ export function AuthLayout() {
             <div className="flex items-center gap-3 text-sm font-medium text-orange-50">
               <ShieldCheck className="w-5 h-5 text-white shrink-0" />
               <span>
-                Licores y productos 100% garantizados con pago seguro
+                Cadena de frío y productos frescos 100% garantizados con pago
+                seguro
               </span>
             </div>
             <div className="flex items-center gap-3 text-sm font-medium text-orange-50">
               <Truck className="w-5 h-5 text-white shrink-0" />
               <span>
-                Seguimiento en vivo de tu domiciliario hasta tu dirección
+                Seguimiento en vivo de tu pedido hasta tu negocio o domicilio
               </span>
             </div>
             <div className="flex items-center gap-3 text-sm font-medium text-orange-50">
               <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
               <span>
-                Únete también como Socio Repartidor y recibe 10% OFF mensual
+                Facturación imprimible (Carta y Tirilla POS 80mm) para hogares y
+                restaurantes
               </span>
             </div>
           </div>
         </div>
 
-        <div className="text-xs text-orange-100/80 flex items-center justify-between border-t border-white/15 pt-6">
+        <div className="relative z-10 text-xs text-orange-100/90 flex items-center justify-between border-t border-white/15 pt-6">
           <span>© 2026 DeliveryPro</span>
-          <span>Venta responsable para mayores de edad (+18)</span>
+          <span>Calidad fresca y cadena de frío garantizada</span>
         </div>
       </div>
 
@@ -88,7 +94,8 @@ export function AuthLayout() {
         </div>
 
         <div className="text-center text-xs text-slate-400 dark:text-slate-500">
-          El exceso de alcohol es perjudicial para la salud. Prohibida la venta a menores de edad.
+          DeliveryPro · Quesos frescos, madurados y charcutería de calidad para
+          hogares y restaurantes.
         </div>
       </div>
     </div>

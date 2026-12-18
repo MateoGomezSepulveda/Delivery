@@ -10,10 +10,11 @@ import type {
   PayOrderOptions,
   PayOrderResponse,
   RiderDiscountQuota,
+  SendOrderInvoiceResponse,
   VerifyOrderPaymentResponse,
 } from '@/types/order.types';
 
-export const DEFAULT_DELIVERY_FEE = 5000;
+export const DEFAULT_DELIVERY_FEE = 0;
 
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ['PAID', 'CANCELLED'],
@@ -114,6 +115,41 @@ export async function switchOrderPaymentMethodApi(
     `/orders/${orderId}/payment-method`,
     payload,
   );
+  return response.data;
+}
+
+export async function sendOrderInvoiceApi(
+  orderId: string,
+): Promise<SendOrderInvoiceResponse> {
+  const response = await apiClient.post<SendOrderInvoiceResponse>(
+    `/orders/${orderId}/send-invoice`,
+  );
+  return response.data;
+}
+
+export type InvoicePrintFormat = 'letter' | 'pos80' | 'pos58';
+
+export async function getOrderInvoiceLinkApi(
+  orderId: string,
+  download = false,
+  format: InvoicePrintFormat = 'letter',
+): Promise<{
+  url: string;
+  invoiceNumber: string;
+  filename: string;
+  format?: InvoicePrintFormat;
+}> {
+  const response = await apiClient.get<{
+    url: string;
+    invoiceNumber: string;
+    filename: string;
+    format?: InvoicePrintFormat;
+  }>(`/orders/${orderId}/invoice-link`, {
+    params: {
+      ...(download ? { download: 1 } : {}),
+      ...(format !== 'letter' ? { format } : {}),
+    },
+  });
   return response.data;
 }
 

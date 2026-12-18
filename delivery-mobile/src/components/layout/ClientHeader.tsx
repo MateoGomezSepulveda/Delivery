@@ -6,7 +6,7 @@ import {
   MapPin,
   ShieldCheck,
   ShoppingBag,
-  Wine,
+  UtensilsCrossed,
 } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -50,7 +50,7 @@ export function ClientHeader() {
           style={styles.brandRow}
         >
           <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-            <Wine size={17} color="#FFFFFF" strokeWidth={2.2} />
+            <UtensilsCrossed size={17} color="#FFFFFF" strokeWidth={2.2} />
           </View>
           <Text style={[styles.brandText, { color: colors.text }]}>
             Delivery<Text style={{ color: colors.primary }}>Pro</Text>

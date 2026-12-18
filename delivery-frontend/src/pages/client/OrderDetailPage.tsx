@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -9,8 +9,11 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  FileDown,
+  Mail,
   MapPin,
   Package,
+  Printer,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -20,9 +23,12 @@ import {
 } from 'lucide-react';
 import {
   cancelOrderApi,
+  downloadOrderInvoicePdfApi,
   getAllowedOrderTransitions,
   getOrderByIdApi,
+  type InvoicePrintFormat,
   payOrderApi,
+  sendOrderInvoiceApi,
   switchOrderPaymentMethodApi,
   updateOrderStatusAdminApi,
 } from '@/api/endpoints/orders.api';
@@ -38,6 +44,7 @@ import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ReviewFormModal } from '@/components/orders/ReviewFormModal';
 import { LiveTrackingMap } from '@/components/orders/LiveTrackingMap';
+import { PrintableOrderInvoice } from '@/components/orders/PrintableOrderInvoice';
 import { cn } from '@/utils/cn';
 
 const TIMELINE_STEPS: {
@@ -129,10 +136,57 @@ function getStepIndex(
   return idx >= 0 ? idx : 0;
 }
 
+const INVOICE_FORMAT_STORAGE_KEY = 'deliverypro_invoice_format';
+
+const INVOICE_FORMAT_OPTIONS: {
+  value: InvoicePrintFormat;
+  label: string;
+}[] = [
+  { value: 'letter', label: 'Carta' },
+  { value: 'pos80', label: 'POS 80mm' },
+  { value: 'pos58', label: 'POS 58mm' },
+];
+
+function resolveInitialInvoiceFormat(param: string | null): InvoicePrintFormat {
+  const fromQuery = (param || '').trim().toLowerCase();
+  if (fromQuery === 'pos80' || fromQuery === 'pos' || fromQuery === '80mm') {
+    return 'pos80';
+  }
+  if (fromQuery === 'pos58' || fromQuery === '58mm') {
+    return 'pos58';
+  }
+  if (fromQuery === 'letter') {
+    return 'letter';
+  }
+  try {
+    const saved = window.localStorage.getItem(INVOICE_FORMAT_STORAGE_KEY);
+    if (saved === 'pos80' || saved === 'pos58' || saved === 'letter') {
+      return saved;
+    }
+  } catch {
+    // Ignorar en entornos sin localStorage
+  }
+  return 'letter';
+}
+
 export function OrderDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hasAutoPrintedRef = useRef(false);
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const [invoiceFormat, setInvoiceFormat] = useState<InvoicePrintFormat>(() =>
+    resolveInitialInvoiceFormat(searchParams.get('format')),
+  );
+
+  const handleSelectInvoiceFormat = (next: InvoicePrintFormat) => {
+    setInvoiceFormat(next);
+    try {
+      window.localStorage.setItem(INVOICE_FORMAT_STORAGE_KEY, next);
+    } catch {
+      // Ignorar errores de almacenamiento privado
+    }
+  };
 
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<{
@@ -185,6 +239,77 @@ export function OrderDetailPage() {
       });
     },
   });
+
+  const sendInvoiceMutation = useMutation({
+    mutationFn: () => sendOrderInvoiceApi(id),
+    onSuccess: (res) => {
+      if (res.sent) {
+        toast.success(`Factura ${res.invoiceNumber} enviada`, {
+          description: `Enviamos el correo con PDF Carta + Tirilla POS 80mm a ${res.to}.`,
+        });
+      } else {
+        toast.info(`Comprobante ${res.invoiceNumber} generado`, {
+          description:
+            'El correo se registró en modo local (sin servidor SMTP activo).',
+        });
+      }
+    },
+    onError: (err) => {
+      toast.error('No se pudo enviar la factura por correo', {
+        description: extractErrorMessage(err),
+      });
+    },
+  });
+
+  const downloadPdfMutation = useMutation({
+    mutationFn: (format: InvoicePrintFormat) =>
+      downloadOrderInvoicePdfApi(id, true, format),
+    onSuccess: (blob, format) => {
+      const invoiceCode = `DP-${id.slice(-6).toUpperCase()}`;
+      const filename =
+        format === 'pos80'
+          ? `Tirilla-POS-80mm-${invoiceCode}.pdf`
+          : format === 'pos58'
+            ? `Tirilla-POS-58mm-${invoiceCode}.pdf`
+            : `Factura-${invoiceCode}.pdf`;
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+      toast.success(`${filename} descargada`);
+    },
+    onError: (err) => {
+      toast.error('No se pudo descargar la factura en PDF', {
+        description: extractErrorMessage(err),
+      });
+    },
+  });
+
+  const handlePrintInvoice = () => {
+    window.print();
+  };
+
+  useEffect(() => {
+    if (
+      order &&
+      searchParams.get('print') === '1' &&
+      !hasAutoPrintedRef.current
+    ) {
+      hasAutoPrintedRef.current = true;
+      const timer = setTimeout(() => {
+        window.print();
+        const next = new URLSearchParams(searchParams);
+        next.delete('print');
+        setSearchParams(next, { replace: true });
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [order, searchParams, setSearchParams]);
 
   const cancelMutation = useMutation({
     mutationFn: () => cancelOrderApi(id),
@@ -652,6 +777,81 @@ export function OrderDetailPage() {
                 </>
               )}
 
+              {order.status !== 'CANCELLED' && (
+                <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Formato Factura
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label="Formato de impresión de factura"
+                      className="inline-flex rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-0.5"
+                    >
+                      {INVOICE_FORMAT_OPTIONS.map((opt) => {
+                        const active = invoiceFormat === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => handleSelectInvoiceFormat(opt.value)}
+                            className={cn(
+                              'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer',
+                              active
+                                ? 'bg-orange-600 text-white shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white',
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={handlePrintInvoice}
+                      leftIcon={
+                        <Printer className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+                      }
+                    >
+                      Imprimir
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      isLoading={downloadPdfMutation.isPending}
+                      onClick={() => downloadPdfMutation.mutate(invoiceFormat)}
+                      leftIcon={<FileDown className="w-4 h-4 text-orange-600" />}
+                    >
+                      PDF{' '}
+                      {invoiceFormat === 'pos80'
+                        ? '80mm'
+                        : invoiceFormat === 'pos58'
+                          ? '58mm'
+                          : 'Carta'}
+                    </Button>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    isLoading={sendInvoiceMutation.isPending}
+                    onClick={() => sendInvoiceMutation.mutate()}
+                    leftIcon={<Mail className="w-4 h-4 text-orange-600" />}
+                  >
+                    Enviar Factura por Correo
+                  </Button>
+                </div>
+              )}
+
               {canCancel && (
                 <Button
                   variant="danger"
@@ -717,6 +917,9 @@ export function OrderDetailPage() {
           }
         />
       )}
+
+      {/* Factura imprimible limpia (Carta / Tirilla Térmica POS 80mm / 58mm) */}
+      <PrintableOrderInvoice order={order} format={invoiceFormat} />
     </div>
   );
 }

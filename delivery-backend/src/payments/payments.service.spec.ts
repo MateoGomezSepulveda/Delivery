@@ -11,6 +11,8 @@ import { Order } from '../orders/schemas/order.schema';
 import { OrderStatus } from '../orders/order-status.enum';
 import { PaymentStatus } from '../orders/payment-method.enum';
 import { EventsGateway } from '../events/events/events.gateway';
+import { MailService } from '../mail/mail.service';
+import { UsersService } from '../users/users.service';
 
 const mockPreferenceCreate = jest.fn();
 const mockPaymentGet = jest.fn();
@@ -31,13 +33,34 @@ describe('PaymentsService', () => {
   const mockOrderModel = {
     findById: jest.fn(),
     findByIdAndUpdate: jest.fn(),
+    findOneAndUpdate: jest.fn(),
   };
 
   const mockEventsGateway = {
     emitOrderStatusUpdate: jest.fn(),
   };
 
-  const buildModule = async (env: Record<string, string | undefined>) => {
+  const mockMailService = {
+    sendOrderInvoiceEmail: jest.fn().mockResolvedValue({
+      sent: true,
+      invoiceNumber: 'DP-000001',
+      provider: 'smtp',
+    }),
+  };
+
+  const mockUsersService = {
+    findOne: jest.fn().mockResolvedValue({
+      _id: 'user-1',
+      name: 'Cliente Prueba',
+      email: 'cliente@deliveryproo.com',
+      phone: '+573001112233',
+    }),
+  };
+
+  const buildModule = async (
+    env: Record<string, string | undefined>,
+    withInvoiceServices = false,
+  ) => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentsService,
@@ -49,6 +72,12 @@ describe('PaymentsService', () => {
         },
         { provide: getModelToken(Order.name), useValue: mockOrderModel },
         { provide: EventsGateway, useValue: mockEventsGateway },
+        ...(withInvoiceServices
+          ? [
+              { provide: MailService, useValue: mockMailService },
+              { provide: UsersService, useValue: mockUsersService },
+            ]
+          : []),
       ],
     }).compile();
 
@@ -474,6 +503,104 @@ describe('PaymentsService', () => {
       const paidRes = await service.verifyPayment('202');
       expect(paidRes.status).toBe(OrderStatus.PAID);
       expect(mockOrderModel.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('envía la factura por correo una sola vez al aprobar pago con MercadoPago (guardia atómica invoiceSentAt)', async () => {
+      const invoiceService = await buildModule(
+        {
+          MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-live',
+          APP_URL: 'https://api.deliveryproo.com',
+        },
+        true,
+      );
+
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 888999,
+        status: 'approved',
+        external_reference: 'order-inv-1',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-inv-1',
+          userId: 'user-1',
+          status: OrderStatus.PENDING,
+          paymentStatus: PaymentStatus.PENDING,
+          invoiceSentAt: null,
+        }),
+      });
+      const updatedDoc = {
+        _id: 'order-inv-1',
+        userId: 'user-1',
+        items: [{ name: 'Aguardiente', quantity: 1, price: 45000 }],
+        subtotal: 45000,
+        deliveryFee: 5000,
+        total: 50000,
+        address: 'Calle 10',
+        status: OrderStatus.PAID,
+        paymentMethod: 'MERCADOPAGO',
+        paymentStatus: PaymentStatus.PAID,
+        paymentId: '888999',
+        paidAt: new Date(),
+      };
+      mockOrderModel.findByIdAndUpdate.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(updatedDoc),
+      });
+      mockOrderModel.findOneAndUpdate.mockReturnValueOnce({
+        exec: jest
+          .fn()
+          .mockResolvedValue({ ...updatedDoc, invoiceSentAt: new Date() }),
+      });
+
+      await invoiceService.verifyPayment('888999', 'order-inv-1');
+      // Permitir que la promesa fire-and-forget de sendPaidInvoiceOnce se resuelva
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(mockOrderModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: 'order-inv-1', invoiceSentAt: null },
+        expect.objectContaining({
+          $set: expect.objectContaining({ invoiceSentAt: expect.any(Date) }),
+        }),
+        { new: true },
+      );
+      expect(mockMailService.sendOrderInvoiceEmail).toHaveBeenCalledTimes(1);
+      expect(mockMailService.sendOrderInvoiceEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'cliente@deliveryproo.com',
+          orderId: 'order-inv-1',
+          total: 50000,
+          paymentId: '888999',
+        }),
+      );
+
+      // Si otro proceso ya reclamó invoiceSentAt (findOneAndUpdate retorna null), no reenvía
+      mockMailService.sendOrderInvoiceEmail.mockClear();
+      mockPaymentGet.mockResolvedValueOnce({
+        id: 888999,
+        status: 'approved',
+        external_reference: 'order-inv-2',
+      });
+      mockOrderModel.findById.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue({
+          _id: 'order-inv-2',
+          userId: 'user-1',
+          status: OrderStatus.PENDING,
+          paymentStatus: PaymentStatus.PENDING,
+          invoiceSentAt: null,
+        }),
+      });
+      mockOrderModel.findByIdAndUpdate.mockReturnValueOnce({
+        exec: jest
+          .fn()
+          .mockResolvedValue({ ...updatedDoc, _id: 'order-inv-2' }),
+      });
+      mockOrderModel.findOneAndUpdate.mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+
+      await invoiceService.verifyPayment('888999', 'order-inv-2');
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(mockMailService.sendOrderInvoiceEmail).not.toHaveBeenCalled();
     });
   });
 });

@@ -136,15 +136,20 @@ src/
 | Método | Endpoint | Protección | Descripción |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/orders` | JWT | Crear pedido a partir del carrito actual (exige celular `PHONE_REQUIRED`, soporta `couponCode`, `paymentMethod: 'MERCADOPAGO' \| 'CASH_ON_DELIVERY'`, `cashAmountGiven` con cálculo de `changeDue` y beneficio `-10%` Rider máx. 4/mes) |
+| `GET` | `/orders/delivery-fee` | Pública | Consultar la tarifa de domicilio vigente (`DELIVERY_FEE`, temporalmente `$0 COP` previo a cálculo dinámico) |
 | `GET` | `/orders/rider-discount-quota` | JWT | Consultar el cupo mensual restante del beneficio `-10%` para repartidores |
 | `GET` | `/orders/me` | JWT | Historial de pedidos del cliente (paginado, con filtros) |
 | `GET` | `/orders/:id` | JWT | Ver detalle de un pedido (dueño o Admin) |
 | `POST` | `/orders/:id/pay` | JWT | Generar URL de MercadoPago Checkout Pro (soporta `{ platform: 'mobile', returnUrl }` opcional, extrae `ObjectId` seguro en ítems populados; bloqueado para `CASH_ON_DELIVERY`) |
 | `PATCH` | `/orders/:id/payment-method` | JWT | Cambiar método de pago de una orden `PENDING` o `FAILED` (ej. pasar de MercadoPago a `CASH_ON_DELIVERY` con cálculo opcional de vueltas) |
+| `POST` | `/orders/:id/send-invoice` | JWT | Enviar o reenviar la factura por correo electrónico al comprador con **2 PDFs adjuntos** (`Factura-DP-XXXXXX.pdf` Carta + `Tirilla-POS-80mm-DP-XXXXXX.pdf`) y botones firmados HMAC-SHA256 |
+| `GET` | `/orders/:id/invoice-pdf` | JWT | Descargar o visualizar la factura en PDF (`?format=letter\|pos80\|pos58`, `?download=1`) lista para impresoras de oficina o térmicas POS de restaurante (dueño o Admin) |
+| `GET` | `/orders/:id/invoice-link` | JWT | Generar enlace temporal firmado (15 min) para abrir o imprimir la factura PDF (`?format=letter\|pos80\|pos58`) desde navegador o app móvil |
+| `GET` | `/orders/:id/invoice-pdf/public` | Pública (HMAC) | Servir factura PDF (`?exp=&sig=&format=letter\|pos80\|pos58`) verificada criptográficamente con HMAC-SHA256 desde correo o app móvil |
 | `POST` | `/orders/:id/verify-payment` | JWT | Verificar el estado real de un pago de MercadoPago (`paymentId`) con validación anti-fraude de `external_reference` e idempotencia |
 | `PATCH` | `/orders/:id/cancel` | JWT | Cancelar un pedido propio (solo en estado `PENDING`, restaurando stock y cupón) |
 | `GET` | `/orders` | JWT + Admin | Ver todos los pedidos (paginado, con filtros) |
-| `PATCH` | `/orders/:id/status` | JWT + Admin | Cambiar estado del pedido (permite `PENDING → CONFIRMED` directo para `CASH_ON_DELIVERY`, **auto-despacho directo por el propio `ADMIN`** o asignación a `DELIVERY`/`ADMIN` al pasar a `OUT_FOR_DELIVERY`, y marca `paymentStatus = PAID` al entregar en efectivo) |
+| `PATCH` | `/orders/:id/status` | JWT + Admin | Cambiar estado del pedido (permite `PENDING → CONFIRMED` directo para `CASH_ON_DELIVERY`, **auto-despacho directo por el propio `ADMIN`**, liberación automática de cupón al cancelar, envío automático de factura pagada sin duplicados y cobro automático al entregar en efectivo) |
 
 ### 💳 Pagos (`/payments`)
 | Método | Endpoint | Protección | Descripción |
@@ -271,12 +276,12 @@ docker compose up -d --build api
   - ✅ **Addresses**: Direcciones de envío.
   - ✅ **Uploads**: Subida de imágenes a AWS S3 con validación de firma binaria (*magic bytes*), borrado automático de archivos previos (`deleteFile`) y soporte `AWS_CLOUDFRONT_DOMAIN`.
   - ✅ **Payments (MercadoPago + Efectivo Contraentrega)**: `PaymentsService` y `PaymentsController` con fix para `localhost`, soporte de Webhooks v2/IPN, validación anti-fraude de `external_reference`, idempotencia, emisión WebSocket, redirecciones `302` a `FRONTEND_URL`, verificación explícita (`POST /orders/:id/verify-payment`) y flujo completo de pago en efectivo contraentrega (`CASH_ON_DELIVERY`) con vueltas y cobro automático al entregar.
-  - ✅ **Notifications & Mail**: Sistema asíncrono para enviar push notifications (FCM) y correos (Nodemailer) en cada actualización de estado del pedido.
+  - ✅ **Notifications & Mail (Facturas PDF Carta & POS 80mm/58mm)**: Sistema asíncrono de push notifications (FCM) y correos SMTP (Nodemailer), generación de PDFs con `pdf-lib` (Carta + Tirilla Térmica POS `80mm`/`58mm`), envío automático con 2 PDFs adjuntos y enlaces firmados HMAC-SHA256 + reenvío/descarga bajo demanda.
   - ✅ **Delivery**: Módulo completo para repartidores con aprobación Admin (`PENDING`/`APPROVED`/`REJECTED`), validación de disponibilidad al aceptar pedidos, geolocalización en vivo, teléfono del cliente en ruta, cobro contraentrega al entregar, métricas ampliadas + historial paginado (`GET /delivery/orders/history`) y descuento mensual del 10% en sus primeros 4 pedidos como cliente.
   - ✅ **Events**: Integración de WebSockets (`socket.io`) para emitir cambios de estado (`order_status_updated`), ubicación del repartidor (`delivery_location_updated`) y alertas en vivo de pedidos disponibles (`new_available_order` / `order_taken` en sala `riders_available`, consumidas en tiempo real por el Rider Portal en `DeliveryLayout`).
   - ✅ **Reviews**: Reseñas con validación de pedido `DELIVERED`, verificación de que el producto pertenece a la orden, índice único `{ user, product, order }` y moderación por Admin.
   - ✅ **Coupons**: CRUD de cupones (Admin) y endpoint `apply` con validación de expiración, límite de usos, uso único por usuario, monto mínimo y tope de descuento.
-  - ✅ **CI**: Specs de todos los módulos con mocks completos; **21 suites / 235 tests unitarios** (**92.06% statements / 92.94% lines / 92.82% functions / 76.00% branches**) + **7 tests E2E** pasando y `nest build` verificado.
+  - ✅ **CI**: Specs de todos los módulos con mocks completos; **21 suites / 255 tests unitarios** + **7 tests E2E** pasando y `nest build` verificado.
 
 - ✅ **Fase 6 (Rendimiento y Escala) + Cierre Técnico Pre-Producción**:
   - ✅ **Cache con Redis**: `@nestjs/cache-manager` + `@keyv/redis` aplicado en Categorías (1h) y Productos (10min).
@@ -289,4 +294,4 @@ docker compose up -d --build api
   - **Infraestructura Activa (`us-east-1`, dominio `deliveryproo.com`):** Route 53 + ACM SSL Wildcard, IAM *least-privilege* (`delivery-deployer`, `deliveryEcsExecutionRole`, `deliveryBackendTaskRole`), ECR (`delivery-backend`), MongoDB Atlas M0, Redis Cloud Free (`queues.module.ts` con `username` + `tls`), S3 + CloudFront (`https://cdn.deliveryproo.com`, `uploads.service.ts` con Task Role automático), Secrets Manager (`delivery/production/env`), VPC (`delivery-vpc` sin NAT Gateways), ALB HTTPS (`delivery-alb` redirect `80 → 443` + stickiness), CloudWatch Logs (`/ecs/delivery-backend`), **ECS Fargate (`delivery-cluster`)** con **Auto Scaling (`1–4` tasks al 70% CPU)** y **2 alarmas CloudWatch + SNS** (`delivery-ecs-high-cpu`, `delivery-backend-unhealthy`).
   - **AWS SES, OAuth, CI/CD & Validación:** Dominio `deliveryproo.com` verificado en AWS SES (Easy DKIM + solicitud Producción + credenciales IAM SMTP), Google OAuth HTTPS configurado, pipeline **`.github/workflows/deploy.yml`** (Lint → Build → 236 Unit + 7 E2E → Docker ECR → ECS Zero-Downtime → Smoke Test), `.env.production` desvinculado de Git y pruebas reales en **Postman** contra **`https://api.deliveryproo.com`** (ver [roadmap backend delivery.md](../docs/roadmap%20backend%20delivery.md)).
 
-*Siguiente paso: **Mobile M5–M8 (`Google Play .aab`)** + swap de AWS SES para lanzamiento **`v1.0.0`** (Backend AWS y Frontend Web `v0.2.0` ya están 100% en vivo en `https://api.deliveryproo.com` y `https://deliveryproo.com`; Fase 8 Backend Kubernetes opcional).*
+*Siguiente paso: **Cálculo dinámico de domicilios** + **Mobile M5–M8 (`Google Play .aab`)** + swap de AWS SES para lanzamiento **`v1.0.0`** (Backend AWS y Frontend Web `v0.4.0` ya están 100% en vivo en `https://api.deliveryproo.com` y `https://deliveryproo.com`; Fase 8 Backend Kubernetes opcional).*

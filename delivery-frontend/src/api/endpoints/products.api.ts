@@ -126,25 +126,25 @@ export async function deleteProductApi(id: string): Promise<void> {
 }
 
 /**
- * Semilla rápida de catálogo de licorería y charcutería (requiere sesión ADMIN)
+ * Semilla rápida de catálogo de quesos y charcutería (requiere sesión ADMIN)
  */
 export async function seedDemoCatalogApi(): Promise<void> {
   const demoCategories = [
     {
-      name: 'Licores y Destilados',
-      description: 'Whisky, ron, aguardiente, tequila, ginebra y vodka 100% originales',
+      name: 'Quesos Frescos',
+      description: 'Queso doble crema, campesino, mozzarella y cuajada fresca con cadena de frío',
     },
     {
-      name: 'Vinos y Cervezas',
-      description: 'Vinos tintos, blancos, espumosos y cervezas nacionales e importadas bien frías',
+      name: 'Quesos Madurados',
+      description: 'Manchego, gouda, brie, parmesano y quesos importados de maduración selecta',
     },
     {
-      name: 'Quesos y Charcutería',
-      description: 'Quesos madurados, jamón serrano, salami y tablas para maridar',
+      name: 'Charcutería y Embutidos',
+      description: 'Jamón serrano, salami genovés, chorizo español, prosciutto y carnes frías',
     },
     {
-      name: 'Cigarrillos y Pasabocas',
-      description: 'Cigarrillos, encendedores, frutos secos, chocolates, hielo y mezcladores',
+      name: 'Tablas y Acompañamientos',
+      description: 'Tablas listas para compartir, frutos secos, aceitunas y mermeladas artesanales',
     },
   ];
 
@@ -159,63 +159,89 @@ export async function seedDemoCatalogApi(): Promise<void> {
     }
   }
 
-  const spiritsId = categoryMap.get('Licores y Destilados')!;
-  const winesBeersId = categoryMap.get('Vinos y Cervezas')!;
-  const cheesesId = categoryMap.get('Quesos y Charcutería')!;
-  const cigarettesSnacksId = categoryMap.get('Cigarrillos y Pasabocas')!;
+  const freshCheesesId = categoryMap.get('Quesos Frescos')!;
+  const agedCheesesId = categoryMap.get('Quesos Madurados')!;
+  const charcuterieId = categoryMap.get('Charcutería y Embutidos')!;
+  const boardsId = categoryMap.get('Tablas y Acompañamientos')!;
 
   const demoProducts: CreateProductPayload[] = [
     {
-      name: 'Whisky Buchanan’s Deluxe 12 Años 750ml',
+      name: 'Queso Doble Crema Artesanal 500g',
       description:
-        'Whisky escocés blended de 12 años con notas suaves de naranja, chocolate y miel. Sello de autenticidad.',
-      price: 165000,
-      costPrice: 112000,
-      stock: 12,
-      lowStockThreshold: 5,
-      available: true,
-      categoryId: spiritsId,
-      image:
-        'https://images.unsplash.com/photo-1527281400683-1aae777175f8?auto=format&fit=crop&w=900&q=80',
-    },
-    {
-      name: 'Aguardiente Antioqueño Tapa Azul Sin Azúcar 750ml',
-      description:
-        'Aguardiente colombiano sin azúcar, ideal para compartir bien frío con amigos.',
-      price: 52000,
-      costPrice: 34000,
-      stock: 20,
-      lowStockThreshold: 5,
-      available: true,
-      categoryId: spiritsId,
-      image:
-        'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=900&q=80',
-    },
-    {
-      name: 'Vino Tinto Reserva Cabernet Sauvignon 750ml',
-      description:
-        'Vino tinto chileno con crianza en barrica de roble, notas de frutos rojos maduros y taninos elegantes.',
-      price: 68000,
-      costPrice: 43000,
-      stock: 4,
-      lowStockThreshold: 5,
-      available: true,
-      categoryId: winesBeersId,
-      image:
-        'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=900&q=80',
-    },
-    {
-      name: 'Six Pack Cerveza Club Colombia Dorada 330ml',
-      description:
-        '6 latas de cerveza tipo lager de maestría cervecera, entregadas bien frías.',
-      price: 26500,
-      costPrice: 17500,
+        'Queso fresco hilado de textura suave y sabor lácteo equilibrado, ideal para cocina, restaurantes y desayunos.',
+      price: 16500,
+      costPrice: 11000,
       stock: 25,
       lowStockThreshold: 5,
       available: true,
-      categoryId: winesBeersId,
+      categoryId: freshCheesesId,
       image:
-        'https://images.unsplash.com/photo-1608270586620-248524c67de9?auto=format&fit=crop&w=900&q=80',
+        'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?auto=format&fit=crop&w=900&q=80',
+    },
+    {
+      name: 'Queso Mozzarella Bloque Para Pizzería 1kg',
+      description:
+        'Queso mozzarella de fundido uniforme y elástico, presentación institucional y para hogar.',
+      price: 32000,
+      costPrice: 22500,
+      stock: 18,
+      lowStockThreshold: 5,
+      available: true,
+      categoryId: freshCheesesId,
+      image:
+        'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80',
+    },
+    {
+      name: 'Queso Brie Francés Cremoso 200g',
+      description:
+        'Queso madurado de pasta blanda y corteza blanca, perfecto para tablas gourmet y entradas.',
+      price: 34000,
+      costPrice: 21500,
+      stock: 10,
+      lowStockThreshold: 5,
+      available: true,
+      categoryId: agedCheesesId,
+      image:
+        'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?auto=format&fit=crop&w=900&q=80',
+    },
+    {
+      name: 'Queso Gouda Holandés Madurado 250g',
+      description:
+        'Queso semiduro de notas mantequillosas y ligeramente dulces, empacado al vacío.',
+      price: 26500,
+      costPrice: 17500,
+      stock: 14,
+      lowStockThreshold: 5,
+      available: true,
+      categoryId: agedCheesesId,
+      image:
+        'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80',
+    },
+    {
+      name: 'Jamón Serrano Curado Tajado 150g',
+      description:
+        'Lonchas finas de jamón curado tradicional, listas para tablas de charcutería y platos fríos.',
+      price: 28900,
+      costPrice: 18500,
+      stock: 12,
+      lowStockThreshold: 5,
+      available: true,
+      categoryId: charcuterieId,
+      image:
+        'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80',
+    },
+    {
+      name: 'Salami Artesanal Especiado 200g',
+      description:
+        'Embutido curado con especias seleccionadas, corte fino empacado al vacío.',
+      price: 21500,
+      costPrice: 13800,
+      stock: 16,
+      lowStockThreshold: 5,
+      available: true,
+      categoryId: charcuterieId,
+      image:
+        'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?auto=format&fit=crop&w=900&q=80',
     },
     {
       name: 'Tabla de Queso Manchego, Gouda & Jamón Serrano (350g)',
@@ -223,49 +249,23 @@ export async function seedDemoCatalogApi(): Promise<void> {
         'Selección lista para consumir con queso manchego curado, gouda holandés, jamón serrano y aceitunas.',
       price: 48900,
       costPrice: 29000,
-      stock: 3,
-      lowStockThreshold: 5,
+      stock: 8,
+      lowStockThreshold: 3,
       available: true,
-      categoryId: cheesesId,
+      categoryId: boardsId,
       image:
         'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80',
     },
     {
-      name: 'Queso Brie Francés Cremoso 200g',
-      description:
-        'Queso de pasta blanda y corteza blanca, perfecto para acompañar con vino tinto o frutos secos.',
-      price: 34000,
-      costPrice: 21500,
-      stock: 10,
-      lowStockThreshold: 5,
-      available: true,
-      categoryId: cheesesId,
-      image:
-        'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?auto=format&fit=crop&w=900&q=80',
-    },
-    {
-      name: 'Cajetilla Cigarrillos Marlboro Gold (20 unidades)',
-      description:
-        'Cajetilla de 20 cigarrillos rubios suaves. Producto exclusivo para mayores de edad (+18).',
-      price: 11500,
-      costPrice: 8200,
-      stock: 30,
-      lowStockThreshold: 5,
-      available: true,
-      categoryId: cigarettesSnacksId,
-      image:
-        'https://images.unsplash.com/photo-1527099908998-5b7365fe2a0b?auto=format&fit=crop&w=900&q=80',
-    },
-    {
       name: 'Mix Premium Almendras, Marañones y Pistachos 250g',
       description:
-        'Mezcla tostada con toque de sal marina, el acompañante ideal para tus bebidas y licores.',
+        'Mezcla tostada con toque de sal marina, el acompañante ideal para tus tablas de quesos y charcutería.',
       price: 22900,
       costPrice: 13800,
       stock: 15,
       lowStockThreshold: 5,
       available: true,
-      categoryId: cigarettesSnacksId,
+      categoryId: boardsId,
       image:
         'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=900&q=80',
     },

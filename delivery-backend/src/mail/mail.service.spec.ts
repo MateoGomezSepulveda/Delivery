@@ -249,4 +249,233 @@ describe('MailService', () => {
     const result = await promise;
     expect(result).toEqual({ sent: false, provider: 'console' });
   });
+
+  it('genera factura HTML en fallback de consola durante pruebas (NODE_ENV=test)', async () => {
+    const res = await service.sendOrderInvoiceEmail({
+      to: 'comprador@correo.com',
+      customerName: 'Ana María',
+      orderId: '64a000000000000000000abc',
+      items: [{ name: 'Ron Caldas 750ml', quantity: 2, price: 65000 }],
+      subtotal: 130000,
+      deliveryFee: 5000,
+      total: 135000,
+      address: 'Calle 10 #20-30, Medellín',
+      paymentMethod: 'MERCADOPAGO',
+      paymentStatus: 'PAID',
+      paymentId: '123456789',
+    });
+
+    expect(res).toEqual({
+      sent: false,
+      provider: 'console',
+      invoiceNumber: 'DP-000ABC',
+    });
+  });
+
+  it('envía factura HTML por SMTP real escapando caracteres peligrosos e incluyendo descuentos y link del pedido', async () => {
+    const sendMailMock = jest.fn().mockResolvedValue({ messageId: 'inv-1' });
+    (nodemailer.createTransport as jest.Mock).mockReturnValue({
+      sendMail: sendMailMock,
+    });
+    (nodemailer.getTestMessageUrl as jest.Mock).mockReturnValue(false);
+
+    const smtpService = await createServiceWithEnv({
+      NODE_ENV: 'production',
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: '587',
+      SMTP_USER: 'ventas@deliveryproo.com',
+      SMTP_PASS: 'app-pass',
+      FRONTEND_URL: 'https://deliveryproo.com',
+      APP_URL: 'https://api.deliveryproo.com',
+      JWT_SECRET: 'super-secret-jwt-key-for-invoice-pdf-signing-32chars',
+    });
+
+    const res = await smtpService.sendOrderInvoiceEmail({
+      to: 'cliente@correo.com',
+      customerName: 'Carlos <script>alert(1)</script>',
+      customerPhone: '+573001112233',
+      orderId: '64a000000000000000001234',
+      items: [
+        { name: 'Whisky <b>12 Años</b>', quantity: 1, price: 120000 },
+        { name: 'Hielo 2kg', quantity: 2, price: 4000 },
+      ],
+      subtotal: 128000,
+      riderDiscount: 12800,
+      couponCode: 'PROMO10',
+      couponDiscount: 10000,
+      deliveryFee: 5000,
+      total: 110200,
+      address: 'Cra 43A #1-50',
+      paymentMethod: 'CASH_ON_DELIVERY',
+      paymentStatus: 'PENDING',
+      cashAmountGiven: 150000,
+      changeDue: 39800,
+    });
+
+    expect(res).toEqual({
+      sent: true,
+      previewUrl: undefined,
+      provider: 'smtp',
+      invoiceNumber: 'DP-001234',
+    });
+
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    const mailPayload = sendMailMock.mock.calls[0][0];
+    expect(mailPayload.to).toBe('cliente@correo.com');
+    expect(mailPayload.subject).toContain('DP-001234');
+    expect(mailPayload.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(mailPayload.html).toContain('&lt;b&gt;12 Años&lt;/b&gt;');
+    expect(mailPayload.html).not.toContain('<script>');
+    expect(mailPayload.html).toContain('PROMO10');
+    expect(mailPayload.html).toContain('CONTRAENTREGA');
+    expect(mailPayload.html).toContain(
+      'https://deliveryproo.com/orders/64a000000000000000001234',
+    );
+    expect(mailPayload.html).toContain(
+      '/api/v1/orders/64a000000000000000001234/invoice-pdf/public?',
+    );
+    expect(mailPayload.html).toContain('format=pos80');
+    expect(mailPayload.attachments).toHaveLength(2);
+    expect(mailPayload.attachments[0]).toEqual(
+      expect.objectContaining({
+        filename: 'Factura-DP-001234.pdf',
+        contentType: 'application/pdf',
+      }),
+    );
+    expect(mailPayload.attachments[1]).toEqual(
+      expect.objectContaining({
+        filename: 'Tirilla-POS-80mm-DP-001234.pdf',
+        contentType: 'application/pdf',
+      }),
+    );
+    expect(Buffer.isBuffer(mailPayload.attachments[0].content)).toBe(true);
+    expect(
+      (mailPayload.attachments[0].content as Buffer)
+        .subarray(0, 5)
+        .toString('utf8'),
+    ).toBe('%PDF-');
+    expect(
+      (mailPayload.attachments[1].content as Buffer)
+        .subarray(0, 5)
+        .toString('utf8'),
+    ).toBe('%PDF-');
+    expect(mailPayload.text).toContain('DP-001234');
+    expect(mailPayload.text).toContain('PROMO10');
+  });
+
+  it('genera buffers PDF válidos (Carta, Tirilla POS 80mm y 58mm) y firma/verifica enlaces temporales HMAC-SHA256', async () => {
+    const signedService = await createServiceWithEnv({
+      NODE_ENV: 'test',
+      APP_URL: 'https://api.deliveryproo.com',
+      JWT_SECRET: 'prod-secret-minimum-32-characters-long',
+    });
+
+    const samplePayload = {
+      to: 'restaurante@correo.com',
+      customerName: 'Restaurante La Brasa 🔥',
+      customerPhone: '+573001112233',
+      orderId: '64a00000000000000000abcd',
+      items: [
+        { name: 'Aguardiente Amarillo 750ml', quantity: 6, price: 48000 },
+      ],
+      subtotal: 288000,
+      deliveryFee: 5000,
+      total: 293000,
+      address: 'Av. El Poblado #10-45',
+      paymentMethod: 'MERCADOPAGO',
+      paymentStatus: 'PAID',
+      paymentId: '99887766',
+    };
+
+    const pdf = await signedService.generateInvoicePdfBuffer(samplePayload);
+    expect(pdf.filename).toBe('Factura-DP-00ABCD.pdf');
+    expect(pdf.invoiceNumber).toBe('DP-00ABCD');
+    expect(pdf.format).toBe('letter');
+    expect(pdf.buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+
+    const pos80 = await signedService.generateInvoicePdfBuffer(
+      samplePayload,
+      'pos80',
+    );
+    expect(pos80.filename).toBe('Tirilla-POS-80mm-DP-00ABCD.pdf');
+    expect(pos80.format).toBe('pos80');
+    expect(pos80.buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+
+    const pos58 = await signedService.generateInvoicePdfBuffer(
+      samplePayload,
+      'pos58',
+    );
+    expect(pos58.filename).toBe('Tirilla-POS-58mm-DP-00ABCD.pdf');
+    expect(pos58.format).toBe('pos58');
+    expect(pos58.buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+
+    const url = signedService.buildSignedInvoicePdfUrl(
+      '64a00000000000000000abcd',
+      300,
+      true,
+      'pos80',
+    );
+    expect(url).toBeDefined();
+    const parsed = new URL(url!);
+    const exp = parsed.searchParams.get('exp')!;
+    const sig = parsed.searchParams.get('sig')!;
+    expect(parsed.searchParams.get('format')).toBe('pos80');
+
+    expect(
+      signedService.verifySignedInvoicePdf(
+        '64a00000000000000000abcd',
+        exp,
+        sig,
+      ),
+    ).toBe(true);
+    expect(
+      signedService.verifySignedInvoicePdf(
+        '64a000000000000000009999',
+        exp,
+        sig,
+      ),
+    ).toBe(false);
+    expect(
+      signedService.verifySignedInvoicePdf(
+        '64a00000000000000000abcd',
+        '1000',
+        sig,
+      ),
+    ).toBe(false);
+  });
+
+  it('hace fallback seguro a consola si falla el envío SMTP de la factura', async () => {
+    const failingSendMail = jest
+      .fn()
+      .mockRejectedValue(new Error('SMTP timeout'));
+    (nodemailer.createTransport as jest.Mock).mockReturnValue({
+      sendMail: failingSendMail,
+    });
+
+    const smtpService = await createServiceWithEnv({
+      NODE_ENV: 'production',
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: '587',
+      SMTP_USER: 'ventas@deliveryproo.com',
+      SMTP_PASS: 'app-pass',
+    });
+
+    const res = await smtpService.sendOrderInvoiceEmail({
+      to: 'cliente@correo.com',
+      orderId: '64a00000000000000000ffff',
+      items: [{ name: 'Cerveza', quantity: 6, price: 5000 }],
+      subtotal: 30000,
+      deliveryFee: 5000,
+      total: 35000,
+      address: 'Calle 50',
+      paymentMethod: 'MERCADOPAGO',
+      paymentStatus: 'PAID',
+    });
+
+    expect(res).toEqual({
+      sent: false,
+      provider: 'console',
+      invoiceNumber: 'DP-00FFFF',
+    });
+  });
 });

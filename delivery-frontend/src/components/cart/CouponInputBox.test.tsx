@@ -92,4 +92,29 @@ describe('CouponInputBox', () => {
     });
     expect(useCartDrawerStore.getState().appliedCoupon).toBeNull();
   });
+
+  it('recalculates discount dynamically and warns when subtotal drops below minOrderAmount', () => {
+    useCartDrawerStore.setState({
+      appliedCoupon: {
+        code: 'PROMO20',
+        discountType: 'PERCENTAGE',
+        discountValue: 20,
+        minOrderAmount: 40000,
+        maxDiscountAmount: 15000,
+        originalTotal: 50000,
+        discountAmount: 10000,
+        finalTotal: 40000,
+      },
+    });
+
+    const { rerender } = render(<CouponInputBox orderTotal={100000} />);
+    // 20% de 100.000 = 20.000, pero tope maxDiscountAmount es 15.000
+    expect(screen.getByText(/15\.000/)).toBeInTheDocument();
+
+    // Si el cliente baja unidades y el subtotal cae debajo de $40.000
+    rerender(<CouponInputBox orderTotal={25000} />);
+    expect(
+      screen.getByText(/Agrega .*15\.000.* más para activar este cupón/i),
+    ).toBeInTheDocument();
+  });
 });

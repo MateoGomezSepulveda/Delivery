@@ -1,4 +1,4 @@
-import { CheckCircle2, Ticket, X } from 'lucide-react-native';
+import { AlertTriangle, CheckCircle2, Ticket, X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { extractErrorMessage } from '@/api/axios.client';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { useCartUiStore } from '@/store/useCartUiStore';
 import { toast } from '@/store/useToastStore';
 import { FONTS, useAppTheme } from '@/theme/colors';
+import { evaluateAppliedCoupon } from '@/utils/coupon';
 import { formatCurrency } from '@/utils/formatters';
 
 export interface CouponBoxProps {
@@ -20,7 +21,7 @@ export function CouponBox({ orderTotal }: CouponBoxProps) {
   const [loading, setLoading] = useState(false);
 
   const handleApply = async () => {
-    const clean = code.trim().toUpperCase();
+    const clean = code.replace(/\s+/g, '').toUpperCase();
     if (!clean) {
       toast.warning('Ingresa un código de cupón');
       return;
@@ -48,26 +49,50 @@ export function CouponBox({ orderTotal }: CouponBoxProps) {
   };
 
   if (appliedCoupon) {
+    const evaluation = evaluateAppliedCoupon(appliedCoupon, orderTotal);
+    const belowMin = evaluation.missingAmount > 0;
+
     return (
       <View
         style={[
           styles.appliedCard,
           {
-            backgroundColor: colors.successSoft,
-            borderColor: colors.successBorder,
+            backgroundColor: belowMin ? colors.warningSoft : colors.successSoft,
+            borderColor: belowMin ? colors.warningBorder : colors.successBorder,
           },
         ]}
       >
         <View style={styles.appliedLeft}>
-          <CheckCircle2 size={18} color={colors.success} strokeWidth={2.2} />
+          {belowMin ? (
+            <AlertTriangle
+              size={18}
+              color={colors.warning}
+              strokeWidth={2.2}
+            />
+          ) : (
+            <CheckCircle2
+              size={18}
+              color={colors.success}
+              strokeWidth={2.2}
+            />
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={[styles.appliedTitle, { color: colors.success }]}>
-              Cupón {appliedCoupon.code} activo
+            <Text
+              style={[
+                styles.appliedTitle,
+                { color: belowMin ? colors.warning : colors.success },
+              ]}
+            >
+              {belowMin
+                ? `Cupón ${appliedCoupon.code} pausado`
+                : `Cupón ${appliedCoupon.code} activo`}
             </Text>
             <Text
               style={[styles.appliedSub, { color: colors.textSecondary }]}
             >
-              Descuento de {formatCurrency(appliedCoupon.discountAmount)}
+              {belowMin
+                ? `Agrega ${formatCurrency(evaluation.missingAmount)} más para activar este descuento`
+                : `Descuento de ${formatCurrency(evaluation.discountAmount)}`}
             </Text>
           </View>
         </View>
@@ -107,8 +132,8 @@ export function CouponBox({ orderTotal }: CouponBoxProps) {
       <View style={styles.formRow}>
         <TextInput
           value={code}
-          onChangeText={(t) => setCode(t.toUpperCase())}
-          placeholder="Ej. BIENVENIDO10"
+          onChangeText={(t) => setCode(t.replace(/\s+/g, '').toUpperCase())}
+          placeholder="Ingresa tu código de cupón"
           placeholderTextColor={colors.textMuted}
           autoCapitalize="characters"
           style={[

@@ -54,6 +54,7 @@ import { toast } from '@/store/useToastStore';
 import { FONTS, useAppTheme } from '@/theme/colors';
 import type { Product } from '@/types/catalog.types';
 import type { Address, PaymentMethod } from '@/types/order.types';
+import { evaluateAppliedCoupon } from '@/utils/coupon';
 import { formatCurrency } from '@/utils/formatters';
 import { validatePhoneNumber } from '@/utils/phone';
 
@@ -218,12 +219,12 @@ export default function CheckoutScreen() {
       ? Math.round((subtotal * (riderQuota.discountPercent || 10)) / 100)
       : 0;
 
-  const couponDiscount = appliedCoupon
-    ? Math.min(
-        appliedCoupon.discountAmount,
-        Math.max(0, subtotal - riderDiscount),
-      )
-    : 0;
+  const couponEval = evaluateAppliedCoupon(
+    appliedCoupon,
+    subtotal,
+    riderDiscount,
+  );
+  const couponDiscount = couponEval.discountAmount;
 
   const appliedDeliveryFee = items.length > 0 ? deliveryFee : 0;
   const finalTotal = Math.max(
@@ -289,7 +290,9 @@ export default function CheckoutScreen() {
     mutationFn: () =>
       createOrderApi({
         address: customAddress.trim(),
-        ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
+        ...(couponEval.eligible && appliedCoupon?.code
+          ? { couponCode: appliedCoupon.code }
+          : {}),
         paymentMethod,
         ...(paymentMethod === 'CASH_ON_DELIVERY' &&
         parsedCashAmount !== undefined

@@ -100,6 +100,9 @@ export class Order {
 
   @Prop({ type: Date, default: null })
   paidAt?: Date | null;
+
+  @Prop({ type: Date, default: null })
+  invoiceSentAt?: Date | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

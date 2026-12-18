@@ -14,6 +14,8 @@ import { Order, OrderDocument } from '../orders/schemas/order.schema';
 import { OrderStatus } from '../orders/order-status.enum';
 import { PaymentStatus } from '../orders/payment-method.enum';
 import { EventsGateway } from '../events/events/events.gateway';
+import { MailService } from '../mail/mail.service';
+import { UsersService } from '../users/users.service';
 import {
   isAllowedMobileReturnUrl,
   isCustomMobileScheme,
@@ -52,6 +54,8 @@ export class PaymentsService {
     private readonly configService: ConfigService,
     @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
     @Optional() private readonly eventsGateway?: EventsGateway,
+    @Optional() private readonly mailService?: MailService,
+    @Optional() private readonly usersService?: UsersService,
   ) {
     const accessToken = this.configService.get<string>(
       'MERCADOPAGO_ACCESS_TOKEN',
@@ -436,6 +440,13 @@ export class PaymentsService {
         updatedOrder,
       );
 
+      if (
+        newPaymentStatus === PaymentStatus.PAID &&
+        !existingOrder.invoiceSentAt
+      ) {
+        void this.sendPaidInvoiceOnce(updatedOrder);
+      }
+
       return {
         orderId,
         status: updatedOrder.status,
@@ -450,6 +461,59 @@ export class PaymentsService {
       this.logger.error(`Error verifying payment ${paymentId}`, error);
       throw new InternalServerErrorException(
         'Error verificando pago en MercadoPago',
+      );
+    }
+  }
+
+  private async sendPaidInvoiceOnce(order: OrderDocument): Promise<void> {
+    if (!this.mailService || !this.usersService) return;
+    const orderId = (order._id ?? '').toString();
+    if (!orderId) return;
+
+    try {
+      if (typeof this.orderModel.findOneAndUpdate === 'function') {
+        const claimed = await this.orderModel
+          .findOneAndUpdate(
+            { _id: orderId, invoiceSentAt: null },
+            { $set: { invoiceSentAt: new Date() } },
+            { new: true },
+          )
+          .exec();
+        if (!claimed) return;
+      }
+
+      const customer = await this.usersService.findOne(order.userId.toString());
+      if (!customer?.email) return;
+
+      await this.mailService.sendOrderInvoiceEmail({
+        to: customer.email,
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        orderId,
+        items: (order.items ?? []).map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+        })),
+        subtotal:
+          order.subtotal ?? Math.max(0, order.total - (order.deliveryFee ?? 0)),
+        riderDiscount: order.riderDiscount,
+        couponCode: order.couponCode,
+        couponDiscount: order.couponDiscount,
+        deliveryFee: order.deliveryFee,
+        total: order.total,
+        address: order.address,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        paymentId: order.paymentId,
+        cashAmountGiven: order.cashAmountGiven,
+        changeDue: order.changeDue,
+        createdAt: (order as any).createdAt,
+        paidAt: order.paidAt,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo enviar la factura por correo para la orden ${orderId}: ${(error as Error).message}`,
       );
     }
   }

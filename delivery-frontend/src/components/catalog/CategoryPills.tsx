@@ -1,11 +1,11 @@
 import {
-  Beer,
+  Award,
   Flame,
-  GlassWater,
   LayoutGrid,
+  Package,
   Sparkles,
   Tag,
-  Wine,
+  UtensilsCrossed,
 } from 'lucide-react';
 import type { Category } from '@/types/catalog.types';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -20,44 +20,34 @@ interface CategoryPillsProps {
 
 function getCategoryIcon(name: string) {
   const lower = name.toLowerCase();
-  if (
-    lower.includes('licor') ||
-    lower.includes('whisky') ||
-    lower.includes('ron') ||
-    lower.includes('aguardiente') ||
-    lower.includes('vino') ||
-    lower.includes('destilado')
-  ) {
-    return <Wine className="w-4 h-4" />;
+  if (lower.includes('madurad') || lower.includes('importad') || lower.includes('gourmet')) {
+    return <Award className="w-4 h-4" />;
   }
-  if (lower.includes('cerveza') || lower.includes('beer')) {
-    return <Beer className="w-4 h-4" />;
-  }
-  if (
-    lower.includes('cigarrillo') ||
-    lower.includes('tabaco') ||
-    lower.includes('vape') ||
-    lower.includes('encendedor')
-  ) {
-    return <Flame className="w-4 h-4" />;
-  }
-  if (
-    lower.includes('queso') ||
-    lower.includes('charcuter') ||
-    lower.includes('jamón') ||
-    lower.includes('jamon') ||
-    lower.includes('tabla')
-  ) {
+  if (lower.includes('queso') || lower.includes('lácte') || lower.includes('lacte')) {
     return <Sparkles className="w-4 h-4" />;
   }
   if (
-    lower.includes('bebida') ||
-    lower.includes('hielo') ||
-    lower.includes('mezclador') ||
-    lower.includes('snack') ||
-    lower.includes('pasaboca')
+    lower.includes('charcuter') ||
+    lower.includes('jamón') ||
+    lower.includes('jamon') ||
+    lower.includes('embutid') ||
+    lower.includes('salami') ||
+    lower.includes('chorizo') ||
+    lower.includes('carne')
   ) {
-    return <GlassWater className="w-4 h-4" />;
+    return <Flame className="w-4 h-4" />;
+  }
+  if (lower.includes('tabla') || lower.includes('combo') || lower.includes('picada')) {
+    return <UtensilsCrossed className="w-4 h-4" />;
+  }
+  if (
+    lower.includes('acompañ') ||
+    lower.includes('fruto') ||
+    lower.includes('mermelad') ||
+    lower.includes('pan') ||
+    lower.includes('snack')
+  ) {
+    return <Package className="w-4 h-4" />;
   }
   return <Tag className="w-4 h-4" />;
 }

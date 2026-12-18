@@ -6,9 +6,11 @@ import {
   Patch,
   Post,
   Req,
+  Res,
   UseGuards,
   Query,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { OrdersService } from './orders.service';
@@ -145,6 +147,87 @@ export class OrdersController {
     @Body() body?: PayOrderDto,
   ) {
     return this.ordersService.payOrder(id, req.user.userId, body);
+  }
+
+  @Post(':id/send-invoice')
+  @ApiOperation({
+    summary:
+      'Enviar o reenviar la factura / comprobante de compra del pedido (HTML + PDF adjunto imprimible) por correo electrónico',
+  })
+  sendOrderInvoice(@Param('id', ParseMongoIdPipe) id: string, @Req() req) {
+    return this.ordersService.sendOrderInvoice(id, req.user);
+  }
+
+  @Get(':id/invoice-pdf')
+  @ApiOperation({
+    summary:
+      'Descargar o visualizar la factura en PDF (format=letter | pos80 | pos58) lista para impresión física (dueño del pedido o ADMIN)',
+  })
+  async getOrderInvoicePdf(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Req() req,
+    @Res() res: Response,
+    @Query('download') download?: string,
+    @Query('format') format?: string,
+  ) {
+    const { buffer, filename } = await this.ordersService.getOrderInvoicePdf(
+      id,
+      req.user,
+      format,
+    );
+    const disposition = download === '1' ? 'attachment' : 'inline';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `${disposition}; filename="${filename}"`,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(buffer);
+  }
+
+  @Get(':id/invoice-link')
+  @ApiOperation({
+    summary:
+      'Obtener enlace temporal firmado (15 min) para abrir o imprimir la factura PDF (letter | pos80 | pos58) desde navegador o app móvil',
+  })
+  getOrderInvoiceLink(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Req() req,
+    @Query('download') download?: string,
+    @Query('format') format?: string,
+  ) {
+    return this.ordersService.getOrderInvoicePdfLink(
+      id,
+      req.user,
+      download === '1',
+      format,
+    );
+  }
+
+  @Public()
+  @Get(':id/invoice-pdf/public')
+  @ApiOperation({
+    summary:
+      'Abrir o descargar factura PDF (letter | pos80 | pos58) mediante enlace firmado HMAC-SHA256 (desde correo o app móvil)',
+  })
+  async getPublicOrderInvoicePdf(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Res() res: Response,
+    @Query('exp') exp?: string,
+    @Query('sig') sig?: string,
+    @Query('download') download?: string,
+    @Query('format') format?: string,
+  ) {
+    const { buffer, filename } =
+      await this.ordersService.getPublicOrderInvoicePdf(id, exp, sig, format);
+    const disposition = download === '1' ? 'attachment' : 'inline';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `${disposition}; filename="${filename}"`,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(buffer);
   }
 
   @Post(':id/verify-payment')

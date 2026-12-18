@@ -58,7 +58,7 @@ export function ProductFiltersBar({
         {/* Search Input */}
         <div className="md:col-span-5">
           <Input
-            placeholder="Buscar licor, cerveza, cigarrillos, queso o snack..."
+            placeholder="Buscar queso doble crema, madurados, jamón, salami..."
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             leftIcon={<Search className="w-4 h-4" />}

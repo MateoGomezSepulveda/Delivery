@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
@@ -17,6 +18,10 @@ import { PaymentMethod, PaymentStatus } from './payment-method.enum';
 import { OrderPaginationDto } from './dto/order-pagination.dto';
 
 import { MailService } from 'src/mail/mail.service';
+import {
+  buildInvoiceFilename,
+  normalizeInvoiceFormat,
+} from 'src/mail/invoice-pdf.util';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { UsersService } from 'src/users/users.service';
 import { CouponsService } from 'src/coupons/coupons.service';
@@ -28,7 +33,7 @@ import { QueuesService } from '../queues/queues.service';
 
 export const RIDER_MONTHLY_DISCOUNT_LIMIT = 4;
 export const RIDER_DISCOUNT_PERCENT = 10;
-export const DEFAULT_DELIVERY_FEE = 5000;
+export const DEFAULT_DELIVERY_FEE = 0;
 
 export function getAllowedOrderTransitions(
   status: OrderStatus,
@@ -83,7 +88,7 @@ export class OrdersService {
 
   /**
    * Calcula la tarifa de domicilio vigente.
-   * Por ahora usa una tarifa fija configurable mediante `DELIVERY_FEE` (default $5.000 COP);
+   * Por ahora usa una tarifa fija configurable mediante `DELIVERY_FEE` (default $0 COP);
    * recibe `address` y `subtotal` para evolucionar fácilmente a tarifas por zona/distancia.
    */
   calculateDeliveryFee(_address?: string, _subtotal?: number): number {
@@ -297,7 +302,41 @@ export class OrdersService {
 
       await this.cartService.getActiveCart(userId);
 
-      return await order.save();
+      const savedOrder = await order.save();
+
+      if (
+        paymentMethod === PaymentMethod.CASH_ON_DELIVERY &&
+        user?.email &&
+        typeof this.mailService?.sendOrderInvoiceEmail === 'function'
+      ) {
+        void this.mailService
+          .sendOrderInvoiceEmail({
+            to: user.email,
+            customerName: user.name,
+            customerPhone: user.phone,
+            orderId: (savedOrder._id ?? '').toString(),
+            items: orderItems.map((i) => ({
+              name: i.name,
+              quantity: i.quantity,
+              price: i.price,
+            })),
+            subtotal,
+            riderDiscount,
+            couponCode: appliedCouponCode,
+            couponDiscount,
+            deliveryFee,
+            total: finalTotal,
+            address,
+            paymentMethod,
+            paymentStatus: PaymentStatus.PENDING,
+            cashAmountGiven: normalizedCashGiven,
+            changeDue,
+            createdAt: (savedOrder as any).createdAt ?? new Date(),
+          })
+          .catch(() => undefined);
+      }
+
+      return savedOrder;
     } catch (error) {
       if (appliedCouponCode && this.couponsService) {
         await this.couponsService
@@ -508,21 +547,84 @@ export class OrdersService {
 
     if (
       status === OrderStatus.CANCELLED &&
-      currentStatus !== OrderStatus.CANCELLED &&
-      this.productsService &&
-      order.items?.length
+      currentStatus !== OrderStatus.CANCELLED
     ) {
-      try {
-        await this.productsService.restoreStockForOrder(order.items);
-      } catch {
-        // No bloqueamos la transición de estado si falla la reposición de stock
+      if (this.productsService && order.items?.length) {
+        try {
+          await this.productsService.restoreStockForOrder(order.items);
+        } catch {
+          // No bloqueamos la transición de estado si falla la reposición de stock
+        }
+      }
+      if (order.couponCode && this.couponsService) {
+        try {
+          await this.couponsService.releaseCoupon(
+            order.userId.toString(),
+            order.couponCode,
+          );
+        } catch {
+          // No bloqueamos la cancelación si no se pudo liberar el cupón
+        }
       }
     }
+
+    const shouldSendPaidInvoice =
+      (status === OrderStatus.PAID ||
+        (status === OrderStatus.DELIVERED &&
+          order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY)) &&
+      !order.invoiceSentAt;
 
     // Enviar notificaciones (vía cola BullMQ si está disponible, o directo)
     try {
       const user = await this.usersService.findOne(order.userId.toString());
       if (user) {
+        if (
+          shouldSendPaidInvoice &&
+          user.email &&
+          typeof this.mailService?.sendOrderInvoiceEmail === 'function'
+        ) {
+          let canSend = true;
+          if (typeof this.orderModel.findOneAndUpdate === 'function') {
+            const claimed = await this.orderModel.findOneAndUpdate(
+              { _id: orderId, invoiceSentAt: null },
+              { $set: { invoiceSentAt: new Date() } },
+              { new: true },
+            );
+            canSend = Boolean(claimed);
+          }
+          if (canSend) {
+            await this.mailService
+              .sendOrderInvoiceEmail({
+                to: user.email,
+                customerName: user.name,
+                customerPhone: user.phone,
+                orderId: (savedOrder._id ?? orderId).toString(),
+                items: (savedOrder.items ?? []).map((item) => ({
+                  name: item.name,
+                  quantity: item.quantity,
+                  price: item.price,
+                })),
+                subtotal:
+                  savedOrder.subtotal ??
+                  Math.max(0, savedOrder.total - (savedOrder.deliveryFee ?? 0)),
+                riderDiscount: savedOrder.riderDiscount,
+                couponCode: savedOrder.couponCode,
+                couponDiscount: savedOrder.couponDiscount,
+                deliveryFee: savedOrder.deliveryFee,
+                total: savedOrder.total,
+                address: savedOrder.address,
+                paymentMethod: savedOrder.paymentMethod,
+                paymentStatus: savedOrder.paymentStatus,
+                paymentId: savedOrder.paymentId,
+                cashAmountGiven: savedOrder.cashAmountGiven,
+                changeDue: savedOrder.changeDue,
+                createdAt: (savedOrder as any).createdAt,
+                paidAt: savedOrder.paidAt,
+              })
+              .catch(() => undefined);
+          }
+        }
+
         if (this.queuesService) {
           await this.queuesService.enqueueOrderStatusNotification({
             email: user.email,
@@ -673,6 +775,157 @@ export class OrdersService {
     const saved = await order.save();
     this.eventsGateway.emitOrderStatusUpdate(saved.userId.toString(), saved);
     return saved;
+  }
+
+  private async resolveOrderInvoiceData(order: any) {
+    const populatedUser =
+      typeof order.userId === 'object' && order.userId !== null
+        ? (order.userId as {
+            _id?: string;
+            name?: string;
+            email?: string;
+            phone?: string;
+          })
+        : null;
+
+    const targetUserId = (populatedUser?._id ?? order.userId).toString();
+    const customer = populatedUser?.email
+      ? populatedUser
+      : await this.usersService.findOne(targetUserId);
+
+    const payload = {
+      to: customer?.email || 'sin-correo@deliveryproo.com',
+      customerName: customer?.name,
+      customerPhone: customer?.phone,
+      orderId: (order._id ?? '').toString(),
+      items: (order.items ?? []).map((item: any) => ({
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+      })),
+      subtotal:
+        order.subtotal ?? Math.max(0, order.total - (order.deliveryFee ?? 0)),
+      riderDiscount: order.riderDiscount,
+      couponCode: order.couponCode,
+      couponDiscount: order.couponDiscount,
+      deliveryFee: order.deliveryFee,
+      total: order.total,
+      address: order.address,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      paymentId: order.paymentId,
+      cashAmountGiven: order.cashAmountGiven,
+      changeDue: order.changeDue,
+      createdAt: order.createdAt,
+      paidAt: order.paidAt,
+    };
+
+    return { customer, payload };
+  }
+
+  async sendOrderInvoice(orderId: string, user: any) {
+    const order = await this.findOne(orderId, user);
+    const { customer, payload } = await this.resolveOrderInvoiceData(order);
+
+    if (!customer?.email) {
+      throw new BadRequestException(
+        'El comprador de este pedido no tiene un correo electrónico registrado.',
+      );
+    }
+
+    const result = await this.mailService.sendOrderInvoiceEmail({
+      ...payload,
+      to: customer.email,
+      orderId: (order._id ?? orderId).toString(),
+    });
+
+    if (
+      result.sent &&
+      typeof this.orderModel.findByIdAndUpdate === 'function'
+    ) {
+      await this.orderModel
+        .findByIdAndUpdate(orderId, { invoiceSentAt: new Date() })
+        .catch(() => undefined);
+    }
+
+    return {
+      sent: result.sent,
+      to: customer.email,
+      invoiceNumber: result.invoiceNumber,
+      provider: result.provider,
+    };
+  }
+
+  async getOrderInvoicePdf(orderId: string, user: any, format?: string) {
+    const order = await this.findOne(orderId, user);
+    const { payload } = await this.resolveOrderInvoiceData(order);
+    return this.mailService.generateInvoicePdfBuffer(
+      {
+        ...payload,
+        orderId: (order._id ?? orderId).toString(),
+      },
+      format,
+    );
+  }
+
+  async getOrderInvoicePdfLink(
+    orderId: string,
+    user: any,
+    download = false,
+    rawFormat?: string,
+  ) {
+    const order = await this.findOne(orderId, user);
+    const normalizedId = (order._id ?? orderId).toString();
+    const format = normalizeInvoiceFormat(rawFormat);
+    const url = this.mailService.buildSignedInvoicePdfUrl(
+      normalizedId,
+      60 * 15,
+      download,
+      format,
+    );
+    if (!url) {
+      throw new BadRequestException(
+        'No fue posible generar el enlace de descarga de la factura.',
+      );
+    }
+    const shortId = normalizedId.slice(-6).toUpperCase();
+    return {
+      url,
+      invoiceNumber: `DP-${shortId}`,
+      filename: buildInvoiceFilename(normalizedId, format),
+      format,
+    };
+  }
+
+  async getPublicOrderInvoicePdf(
+    orderId: string,
+    exp?: string,
+    sig?: string,
+    format?: string,
+  ) {
+    if (!this.mailService.verifySignedInvoicePdf(orderId, exp, sig)) {
+      throw new UnauthorizedException(
+        'El enlace de esta factura expiró o no es válido.',
+      );
+    }
+
+    const order = await this.orderModel
+      .findById(orderId)
+      .populate('userId', 'name email phone role')
+      .populate('deliveryId', 'name email phone');
+
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    const { payload } = await this.resolveOrderInvoiceData(order);
+    return this.mailService.generateInvoicePdfBuffer(
+      {
+        ...payload,
+        orderId: (order._id ?? orderId).toString(),
+      },
+      format,
+    );
   }
 
   async verifyOrderPayment(orderId: string, user: any, paymentId: string) {

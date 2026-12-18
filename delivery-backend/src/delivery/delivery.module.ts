@@ -8,6 +8,7 @@ import {
 } from './schemas/delivery-profile.schema';
 import { OrdersModule } from 'src/orders/orders.module';
 import { UsersModule } from 'src/users/users.module';
+import { MailModule } from 'src/mail/mail.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { UsersModule } from 'src/users/users.module';
     ]),
     OrdersModule,
     UsersModule,
+    MailModule,
   ],
   providers: [DeliveryService],
   controllers: [DeliveryController],

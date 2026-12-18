@@ -84,17 +84,23 @@ export default function AdminCouponsScreen() {
     mutationFn: () => {
       const isoExpiration = expirationDate.includes('T')
         ? expirationDate
-        : `${expirationDate.trim()}T23:59:59.000Z`;
+        : new Date(`${expirationDate.trim()}T23:59:59-05:00`).toISOString();
 
       const payload = {
-        code: code.trim().toUpperCase(),
+        code: code.trim().replace(/\s+/g, '').toUpperCase(),
         discountType,
         discountValue: Number(discountValue),
         minOrderAmount: minOrderAmount ? Number(minOrderAmount) : 0,
         ...(maxDiscountAmount
           ? { maxDiscountAmount: Number(maxDiscountAmount) }
-          : {}),
-        ...(usageLimit ? { usageLimit: Number(usageLimit) } : {}),
+          : editing
+            ? { maxDiscountAmount: null }
+            : {}),
+        ...(usageLimit
+          ? { usageLimit: Number(usageLimit) }
+          : editing
+            ? { usageLimit: null }
+            : {}),
         expirationDate: isoExpiration,
         isActive,
       };

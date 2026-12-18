@@ -8,7 +8,7 @@ import {
   Mail,
   MailWarning,
   Sparkles,
-  Wine,
+  UtensilsCrossed,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
@@ -187,7 +187,7 @@ export default function LoginScreen() {
           {/* Identidad de Marca */}
           <View style={styles.brandHeader}>
             <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-              <Wine size={24} color="#FFFFFF" strokeWidth={2.2} />
+              <UtensilsCrossed size={24} color="#FFFFFF" strokeWidth={2.2} />
             </View>
             <Text style={[styles.brandName, { color: colors.text }]}>
               Delivery<Text style={{ color: colors.primary }}>Pro</Text>

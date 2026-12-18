@@ -9,10 +9,11 @@ import type {
   PaymentMethodsConfig,
   PayOrderResponse,
   RiderDiscountQuota,
+  SendOrderInvoiceResponse,
   VerifyOrderPaymentResponse,
 } from '@/types/order.types';
 
-export const DEFAULT_DELIVERY_FEE = 5000;
+export const DEFAULT_DELIVERY_FEE = 0;
 
 /**
  * Máquina de estados válida del Backend (OrdersService.getAllowedOrderTransitions)
@@ -112,6 +113,35 @@ export async function switchOrderPaymentMethodApi(
   const response = await apiClient.patch<Order>(
     `/orders/${orderId}/payment-method`,
     payload,
+  );
+  return response.data;
+}
+
+export async function sendOrderInvoiceApi(
+  orderId: string,
+): Promise<SendOrderInvoiceResponse> {
+  const response = await apiClient.post<SendOrderInvoiceResponse>(
+    `/orders/${orderId}/send-invoice`,
+  );
+  return response.data;
+}
+
+export type InvoicePrintFormat = 'letter' | 'pos80' | 'pos58';
+
+export async function downloadOrderInvoicePdfApi(
+  orderId: string,
+  download = true,
+  format: InvoicePrintFormat = 'letter',
+): Promise<Blob> {
+  const response = await apiClient.get<Blob>(
+    `/orders/${orderId}/invoice-pdf`,
+    {
+      params: {
+        ...(download ? { download: 1 } : {}),
+        ...(format !== 'letter' ? { format } : {}),
+      },
+      responseType: 'blob',
+    },
   );
   return response.data;
 }

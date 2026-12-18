@@ -49,13 +49,15 @@ export class CreateCouponDto {
   minOrderAmount?: number;
 
   @ApiPropertyOptional({
-    description: 'Tope máximo de descuento (útil en descuentos por porcentaje)',
+    description:
+      'Tope máximo de descuento (útil en descuentos por porcentaje; null para quitar tope)',
     example: 10000,
+    nullable: true,
   })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  maxDiscountAmount?: number;
+  maxDiscountAmount?: number | null;
 
   @ApiProperty({
     description: 'Fecha de expiración en formato ISO 8601',
@@ -65,13 +67,15 @@ export class CreateCouponDto {
   expirationDate: string;
 
   @ApiPropertyOptional({
-    description: 'Límite total de usos permitidos para este cupón',
+    description:
+      'Límite total de usos permitidos para este cupón (null para ilimitado)',
     example: 100,
+    nullable: true,
   })
   @IsOptional()
   @IsNumber()
   @Min(1)
-  usageLimit?: number;
+  usageLimit?: number | null;
 
   @ApiPropertyOptional({
     description: 'Indica si el cupón está activo',

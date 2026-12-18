@@ -12,7 +12,7 @@ interface UseDeliveryFeeOptions {
 
 /**
  * Consulta la tarifa de domicilio vigente desde el backend (GET /orders/delivery-fee).
- * Usa DEFAULT_DELIVERY_FEE ($5.000 COP) como fallback inmediato mientras responde la API
+ * Usa DEFAULT_DELIVERY_FEE ($0 COP mientras se activa el cálculo dinámico) como fallback inmediato mientras responde la API
  * para evitar saltos visuales (CLS) y queda listo para tarifas dinámicas por dirección/subtotal.
  */
 export function useDeliveryFee({

@@ -154,6 +154,23 @@ describe('CouponsService', () => {
       expect(mockDoc.save).toHaveBeenCalled();
     });
 
+    it('debe permitir limpiar maxDiscountAmount y usageLimit enviando null al editar', async () => {
+      const mockDoc = createMockCouponDoc({
+        maxDiscountAmount: 15000,
+        usageLimit: 50,
+      });
+      jest.spyOn(service, 'findOne').mockResolvedValueOnce(mockDoc as any);
+
+      const result = await service.update(mockCouponId, {
+        maxDiscountAmount: null,
+        usageLimit: null,
+      });
+
+      expect(result.maxDiscountAmount).toBeUndefined();
+      expect(result.usageLimit).toBeUndefined();
+      expect(mockDoc.save).toHaveBeenCalled();
+    });
+
     it('debe eliminar un cupón correctamente', async () => {
       const mockDoc = createMockCouponDoc();
       jest.spyOn(service, 'findOne').mockResolvedValueOnce(mockDoc as any);
@@ -181,8 +198,33 @@ describe('CouponsService', () => {
 
       expect(result.discountAmount).toBe(5000);
       expect(result.finalTotal).toBe(45000);
+      expect(result.minOrderAmount).toBe(10000);
+      expect(result.maxDiscountAmount).toBe(5000);
       expect(mockDoc.usedCount).toBe(0);
       expect(mockDoc.save).not.toHaveBeenCalled();
+    });
+
+    it('debe normalizar espacios internos y usar búsqueda tolerante (regex) si un cupón antiguo tiene espacios o minúsculas', async () => {
+      const mockDoc = createMockCouponDoc({
+        code: 'PROMO 15',
+        discountType: DiscountType.PERCENTAGE,
+        discountValue: 15,
+        minOrderAmount: 0,
+        maxDiscountAmount: undefined,
+      });
+      // Primero falla búsqueda exacta por "PROMO15", luego acierta la búsqueda tolerante
+      MockCouponModel.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(mockDoc);
+
+      const result = await service.applyCoupon(mockUserId, {
+        code: ' promo 15 ',
+        orderTotal: 33333,
+      });
+
+      expect(result.discountAmount).toBe(5000);
+      expect(result.finalTotal).toBe(28333);
+      expect(MockCouponModel.findOne).toHaveBeenCalledTimes(2);
     });
 
     it('debe redimir el cupón al crear la orden incrementando usedCount y registrando usedBy', async () => {

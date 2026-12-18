@@ -39,7 +39,7 @@ import { formatCurrency, formatDateTime } from '@/utils/formatters';
 import { getProductStockState } from '@/utils/inventory';
 
 const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=800&q=80';
+  'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=800&q=80';
 
 export interface ProductDetailModalProps {
   product: Product | null;

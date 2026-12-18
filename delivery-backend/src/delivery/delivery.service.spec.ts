@@ -331,7 +331,7 @@ describe('DeliveryService', () => {
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockResolvedValue([
             { deliveryFee: 6000, updatedAt: now },
-            { deliveryFee: undefined, updatedAt: oldDate }, // orden histórica -> fallback $5.000
+            { deliveryFee: undefined, updatedAt: oldDate }, // orden sin deliveryFee -> fallback DEFAULT_DELIVERY_FEE ($0)
           ]),
         }),
       });
@@ -344,7 +344,7 @@ describe('DeliveryService', () => {
         inProgress: 1,
         deliveredToday: 1,
         todayEarnings: 6000,
-        estimatedEarnings: 11000, // 6000 + 5000 (solo tarifa de envío)
+        estimatedEarnings: 6000, // 6000 + 0 (solo tarifa de envío)
       });
     });
 

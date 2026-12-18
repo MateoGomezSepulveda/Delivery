@@ -5,6 +5,7 @@ import { applyCouponApi } from '@/api/endpoints/coupons.api';
 import { extractErrorMessage } from '@/api/axios.client';
 import { useCartDrawerStore } from '@/store/useCartDrawerStore';
 import { formatCurrency } from '@/utils/formatters';
+import { evaluateAppliedCoupon } from '@/utils/coupon';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
@@ -42,6 +43,8 @@ export function CouponInputBox({ orderTotal }: CouponInputBoxProps) {
   };
 
   if (appliedCoupon) {
+    const evalResult = evaluateAppliedCoupon(appliedCoupon, orderTotal);
+
     return (
       <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/80 dark:bg-emerald-950/40 p-3.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -50,9 +53,16 @@ export function CouponInputBox({ orderTotal }: CouponInputBoxProps) {
             <span className="font-bold text-emerald-900 dark:text-emerald-200 block">
               Cupón {appliedCoupon.code} aplicado
             </span>
-            <span className="text-emerald-700 dark:text-emerald-400">
-              Descuento: -{formatCurrency(appliedCoupon.discountAmount)}
-            </span>
+            {evalResult.missingAmount > 0 ? (
+              <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                Agrega {formatCurrency(evalResult.missingAmount)} más para
+                activar este cupón
+              </span>
+            ) : (
+              <span className="text-emerald-700 dark:text-emerald-400">
+                Descuento: -{formatCurrency(evalResult.discountAmount)}
+              </span>
+            )}
           </div>
         </div>
         <button
@@ -71,7 +81,7 @@ export function CouponInputBox({ orderTotal }: CouponInputBoxProps) {
     <form onSubmit={handleApply} className="flex items-start gap-2">
       <div className="flex-1">
         <Input
-          placeholder="Código de cupón (ej. BIENVENIDA20)"
+          placeholder="Ingresa tu código de cupón"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           leftIcon={<Tag className="w-4 h-4" />}

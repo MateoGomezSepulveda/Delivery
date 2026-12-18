@@ -63,9 +63,9 @@ export interface CreateCouponPayload {
   discountType: DiscountType;
   discountValue: number;
   minOrderAmount?: number;
-  maxDiscountAmount?: number;
+  maxDiscountAmount?: number | null;
   expirationDate: string;
-  usageLimit?: number;
+  usageLimit?: number | null;
   isActive?: boolean;
 }
 
@@ -73,6 +73,8 @@ export interface AppliedCouponResult {
   code: string;
   discountType: DiscountType;
   discountValue: number;
+  minOrderAmount?: number;
+  maxDiscountAmount?: number;
   originalTotal: number;
   discountAmount: number;
   finalTotal: number;
@@ -171,4 +173,11 @@ export interface PaymentMethodsConfig {
   cashOnDelivery: {
     enabled: boolean;
   };
+}
+
+export interface SendOrderInvoiceResponse {
+  sent: boolean;
+  to: string;
+  invoiceNumber: string;
+  provider: 'smtp' | 'ethereal' | 'console';
 }

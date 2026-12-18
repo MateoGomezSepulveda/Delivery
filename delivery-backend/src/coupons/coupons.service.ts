@@ -18,8 +18,46 @@ export class CouponsService {
     private readonly couponModel: Model<CouponDocument>,
   ) {}
 
+  private normalizeCouponCode(rawCode: string): string {
+    return String(rawCode || '')
+      .trim()
+      .replace(/\s+/g, '')
+      .toUpperCase();
+  }
+
+  private escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private async findCouponByCode(
+    rawCode: string,
+  ): Promise<CouponDocument | null> {
+    const normalizedCode = this.normalizeCouponCode(rawCode);
+    if (!normalizedCode) return null;
+
+    const exact = await this.couponModel.findOne({ code: normalizedCode });
+    if (exact) return exact;
+
+    // Respaldo tolerante a mayúsculas/minúsculas o espacios accidentales en registros antiguos
+    const trimmed = String(rawCode || '').trim();
+    if (trimmed) {
+      return this.couponModel.findOne({
+        code: {
+          $regex: `^\\s*${this.escapeRegex(trimmed)}\\s*$`,
+          $options: 'i',
+        },
+      });
+    }
+    return null;
+  }
+
   async create(dto: CreateCouponDto): Promise<Coupon> {
-    const normalizedCode = dto.code.toUpperCase().trim();
+    const normalizedCode = this.normalizeCouponCode(dto.code);
+    if (!normalizedCode) {
+      throw new BadRequestException(
+        'El código del cupón no puede estar vacío.',
+      );
+    }
 
     if (
       dto.discountType === DiscountType.PERCENTAGE &&
@@ -40,6 +78,12 @@ export class CouponsService {
     const coupon = new this.couponModel({
       ...dto,
       code: normalizedCode,
+      maxDiscountAmount:
+        dto.maxDiscountAmount && dto.maxDiscountAmount > 0
+          ? dto.maxDiscountAmount
+          : undefined,
+      usageLimit:
+        dto.usageLimit && dto.usageLimit >= 1 ? dto.usageLimit : undefined,
       expirationDate: new Date(dto.expirationDate),
     });
 
@@ -71,7 +115,7 @@ export class CouponsService {
     }
 
     if (dto.code) {
-      const normalizedCode = dto.code.toUpperCase().trim();
+      const normalizedCode = this.normalizeCouponCode(dto.code);
       if (normalizedCode !== coupon.code) {
         const duplicate = await this.couponModel.findOne({
           code: normalizedCode,
@@ -86,12 +130,18 @@ export class CouponsService {
       dto.code = normalizedCode;
     }
 
-    Object.assign(coupon, {
-      ...dto,
-      ...(dto.expirationDate && {
-        expirationDate: new Date(dto.expirationDate),
-      }),
-    });
+    const nextFields: Record<string, unknown> = { ...dto };
+    if (dto.expirationDate) {
+      nextFields.expirationDate = new Date(dto.expirationDate);
+    }
+    if (dto.maxDiscountAmount === null || dto.maxDiscountAmount === 0) {
+      nextFields.maxDiscountAmount = undefined;
+    }
+    if (dto.usageLimit === null) {
+      nextFields.usageLimit = undefined;
+    }
+
+    Object.assign(coupon, nextFields);
 
     return coupon.save();
   }
@@ -107,8 +157,7 @@ export class CouponsService {
     code: string,
     orderTotal: number,
   ) {
-    const normalizedCode = code.toUpperCase().trim();
-    const coupon = await this.couponModel.findOne({ code: normalizedCode });
+    const coupon = await this.findCouponByCode(code);
 
     if (!coupon) {
       throw new NotFoundException('El código de cupón ingresado no existe.');
@@ -139,7 +188,7 @@ export class CouponsService {
 
     if (orderTotal < (coupon.minOrderAmount || 0)) {
       throw new BadRequestException(
-        `El monto mínimo de compra para este cupón es de $${coupon.minOrderAmount}.`,
+        `El monto mínimo de compra para este cupón es de $${Number(coupon.minOrderAmount).toLocaleString('es-CO')} COP.`,
       );
     }
 
@@ -158,8 +207,8 @@ export class CouponsService {
 
     // El descuento nunca puede superar el total del pedido
     discountAmount = Math.min(discountAmount, orderTotal);
-    const roundedDiscount = Number(discountAmount.toFixed(2));
-    const finalTotal = Number((orderTotal - roundedDiscount).toFixed(2));
+    const roundedDiscount = Math.round(discountAmount);
+    const finalTotal = Math.max(0, Math.round(orderTotal - roundedDiscount));
 
     return {
       coupon,
@@ -167,6 +216,8 @@ export class CouponsService {
         code: coupon.code,
         discountType: coupon.discountType,
         discountValue: coupon.discountValue,
+        minOrderAmount: coupon.minOrderAmount ?? 0,
+        maxDiscountAmount: coupon.maxDiscountAmount ?? undefined,
         originalTotal: orderTotal,
         discountAmount: roundedDiscount,
         finalTotal,
@@ -199,8 +250,7 @@ export class CouponsService {
   }
 
   async releaseCoupon(userId: string, code: string): Promise<void> {
-    const normalizedCode = code.toUpperCase().trim();
-    const coupon = await this.couponModel.findOne({ code: normalizedCode });
+    const coupon = await this.findCouponByCode(code);
     if (!coupon) return;
 
     const hadUser = coupon.usedBy?.some(

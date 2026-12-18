@@ -190,7 +190,7 @@ export function MyOrdersPage() {
           description={
             hasActiveFilters
               ? 'Intenta cambiar el estado seleccionado o el rango de fechas.'
-              : 'Explora nuestro catálogo de licores, cigarrillos, quesos y pasabocas, arma tu carrito y realiza tu primera orden.'
+              : 'Explora nuestro catálogo de quesos y charcutería, arma tu carrito y realiza tu primera orden.'
           }
           action={
             hasActiveFilters ? (

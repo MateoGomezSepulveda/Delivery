@@ -1,7 +1,7 @@
 {
-  "name": "DeliveryPro — Plataforma Gastronómica & Logística",
+  "name": "DeliveryPro — Quesos & Charcutería a Domicilio",
   "short_name": "DeliveryPro",
-  "description": "Plataforma de pedidos gastronómicos, seguimiento en tiempo real y gestión logística multirrol.",
+  "description": "Quesos frescos, madurados, jamones, embutidos y charcutería a domicilio con seguimiento en tiempo real.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

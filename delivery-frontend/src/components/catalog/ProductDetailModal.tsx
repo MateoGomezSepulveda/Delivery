@@ -34,7 +34,7 @@ interface ProductDetailModalProps {
 }
 
 const FALLBACK_PRODUCT_IMAGE =
-  'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=900&q=80';
+  'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=900&q=80';
 
 export function ProductDetailModal({
   product,

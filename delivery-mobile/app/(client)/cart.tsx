@@ -31,10 +31,11 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useCartUiStore } from '@/store/useCartUiStore';
 import { FONTS, useAppTheme } from '@/theme/colors';
 import type { Product } from '@/types/catalog.types';
+import { evaluateAppliedCoupon } from '@/utils/coupon';
 import { formatCurrency } from '@/utils/formatters';
 
 const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=400&q=80';
+  'https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=400&q=80';
 
 export default function CartScreen() {
   const router = useRouter();
@@ -70,9 +71,12 @@ export default function CartScreen() {
       ? Math.round((subtotal * (riderQuota.discountPercent || 10)) / 100)
       : 0;
 
-  const couponDiscount = appliedCoupon
-    ? Math.min(appliedCoupon.discountAmount, Math.max(0, subtotal - riderDiscount))
-    : 0;
+  const couponEval = evaluateAppliedCoupon(
+    appliedCoupon,
+    subtotal,
+    riderDiscount,
+  );
+  const couponDiscount = couponEval.discountAmount;
 
   const finalTotal = Math.max(
     0,
@@ -109,7 +113,7 @@ export default function CartScreen() {
         <EmptyState
           icon={ShoppingBag}
           title="Tu carrito está vacío"
-          description="Explora nuestro catálogo de licores, cervezas, cigarrillos y quesos selectos para armar tu pedido."
+          description="Explora nuestro catálogo de quesos frescos, madurados y charcutería selecta para armar tu pedido."
           actionLabel="Ir al Catálogo"
           onAction={() => router.navigate('/(client)')}
         />
@@ -342,8 +346,13 @@ export default function CartScreen() {
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
               Domicilio estimado
             </Text>
-            <Text style={[styles.summaryVal, { color: colors.text }]}>
-              {formatCurrency(deliveryFee)}
+            <Text
+              style={[
+                styles.summaryVal,
+                { color: deliveryFee > 0 ? colors.text : colors.success },
+              ]}
+            >
+              {deliveryFee > 0 ? formatCurrency(deliveryFee) : 'GRATIS'}
             </Text>
           </View>
 
